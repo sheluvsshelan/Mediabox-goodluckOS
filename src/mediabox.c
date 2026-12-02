@@ -67,11 +67,11 @@ static int running = 1;
 static int dirty = 1;
 static Screen scr = S_HOME;
 
-static const SDL_Color C_BG   = {18, 19, 24, 255};
-static const SDL_Color C_TEXT = {236, 236, 242, 255};
-static const SDL_Color C_DIM  = {140, 143, 156, 255};
-static const SDL_Color C_ACC  = {88, 166, 255, 255};
-static const SDL_Color C_SEL  = {36, 56, 88, 255};
+static const SDL_Color C_BG   = {245, 245, 247, 255};
+static const SDL_Color C_TEXT = {20, 20, 20, 255};
+static const SDL_Color C_DIM  = {100, 105, 115, 255};
+static const SDL_Color C_ACC  = {0, 122, 255, 255};
+static const SDL_Color C_SEL  = {24, 119, 242, 255};
 static const SDL_Color C_RED  = {232, 92, 92, 255};
 static const SDL_Color C_AMB  = {236, 178, 70, 255};
 
