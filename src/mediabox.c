@@ -1,6 +1,6 @@
-a/*
+/*
  * mediabox - goodluckOS (R36S clone, GA36-MB): MP3 player + PDF reader + MP4/MKV/AVI video player.
- * Arayuz dili: Ingilizce (varsayilan) / Turkce, ana menude Y ile degisir.
+ * Arayuz dili: Ingilizce (varsayilan) / Rusca, ana menude Y ile degisir.
  * SDL2 + SDL2_ttf (cihazda var), dr_mp3 (MP3 cozucu), MuPDF (PDF cizici, statik).
  * Dosyalar tek tek listelenmez: Muzik / Kitaplar -> klasor klasor gezilir.
  */
@@ -72,7 +72,6 @@ static const SDL_Color C_BG   = {255, 255, 255, 255};
 static const SDL_Color C_TEXT = {0, 0, 0, 255};
 static const SDL_Color C_DIM  = {125, 128, 135, 255};
 static const SDL_Color C_ACC  = {38, 110, 220, 255};
-static const SDL_Color C_SEL  = {36, 118, 226, 255};
 static const SDL_Color C_RED  = {200, 40, 40, 255};
 static const SDL_Color C_AMB  = {130, 136, 148, 255};
 static const SDL_Color C_ONSEL  = {255, 255, 255, 255};     /* secili satir / koyu ustu yazi */
@@ -239,6 +238,12 @@ static void fill(int x, int y, int w, int h, SDL_Color c, int a) {
     SDL_RenderFillRect(R, &r);
 }
 
+static int font_h(TTF_Font *f) {
+    int w = 0, h = 0;
+    if (f) TTF_SizeUTF8(f, "Ay", &w, &h);
+    return h;
+}
+
 static int text_w(TTF_Font *f, const char *s) {
     int w = 0, h = 0;
     if (f && s[0]) TTF_SizeUTF8(f, s, &w, &h);
@@ -316,7 +321,6 @@ static const SDL_Color CC_LANG  = {130, 136, 148, 255};
 static const SDL_Color CC_HELP  = {100, 106, 120, 255};
 static const SDL_Color C_DARK   = {22, 23, 26, 255};
 static const SDL_Color C_PILL   = {222, 225, 230, 255};
-static const SDL_Color C_KEY    = {214, 217, 223, 255};
 static const SDL_Color C_CARD   = {242, 243, 246, 255};
 static const SDL_Color C_ART1   = {196, 202, 213, 255};
 static const SDL_Color C_ART2   = {226, 230, 237, 255};
@@ -434,8 +438,12 @@ static int batt_pct(void) {
     for (int i = 0; paths[i] && pct < 0; i++) {
         FILE *f = fopen(paths[i], "r");
         if (!f) continue;
-        int v;
-        if (fscanf(f, "%d", &v) == 1 && v >= 0 && v <= 100) pct = v;
+        char b[16];
+        if (fgets(b, sizeof b, f) && b[0] >= '0' && b[0] <= '9') {
+            int v = 0;
+            for (const char *p = b; *p >= '0' && *p <= '9'; p++) v = v * 10 + (*p - '0');
+            if (v >= 0 && v <= 100) pct = v;
+        }
         fclose(f);
     }
     return pct;
@@ -1859,7 +1867,7 @@ static void draw_header(const char *title, SDL_Color col) {
     if (playing()) {                                    /* sol: calma durumu */
         if (a_paused) icon_pause(26, 24, 8, C_ACC); else icon_play(24, 24, 8, C_ACC);
     }
-    draw_text_center(f_mid, title, W / 2, (47 - TTF_FontHeight(f_mid)) / 2, C_TEXT, W - 200);
+    draw_text_center(f_mid, title, W / 2, (47 - font_h(f_mid)) / 2, C_TEXT, W - 200);
     int bp = batt_pct();                                /* sag: pil */
     if (bp >= 0) icon_battery(W - 18, 24, bp);
 }
@@ -1884,9 +1892,9 @@ static void draw_home(void) {
         home_info(ents[i].type, &title, &sub, &col);
         if (on) fill_grad(0, y, W, HOME_H, 0, C_SEL_T, C_SEL_B);
         else    fill(0, y + HOME_H - 1, W, 1, C_SEP, 255);
-        draw_text(f_mid, title, 20, y + (HOME_H - TTF_FontHeight(f_mid)) / 2, on ? C_ONSEL : C_TEXT, W - 220);
+        draw_text(f_mid, title, 20, y + (HOME_H - font_h(f_mid)) / 2, on ? C_ONSEL : C_TEXT, W - 220);
         if (ents[i].type == T_CAT_LANG)
-            draw_text_right(f_mid, sub, W - 20, y + (HOME_H - TTF_FontHeight(f_mid)) / 2, on ? C_SELDIM : C_DIM);
+            draw_text_right(f_mid, sub, W - 20, y + (HOME_H - font_h(f_mid)) / 2, on ? C_SELDIM : C_DIM);
         else
             icon_chev(W - 24, y + HOME_H / 2, 7, on ? C_ONSEL : C_DIM);
     }
@@ -1918,12 +1926,12 @@ static void draw_browse(void) {
             if (sc >= 10) {                                /* kaldigin yer */
                 char tm[32];
                 fmt_time(tm, sizeof tm, sc);
-                draw_text_right(f_tiny, tm, rw - 20, y + (ROW_H - TTF_FontHeight(f_tiny)) / 2,
+                draw_text_right(f_tiny, tm, rw - 20, y + (ROW_H - font_h(f_tiny)) / 2,
                                 on ? C_SELDIM : CC_VIDEO);
                 lw = rw - 150;
             }
         }
-        draw_text(f_mid, label, 20, y + (ROW_H - TTF_FontHeight(f_mid)) / 2, on ? C_ONSEL : C_TEXT, lw);
+        draw_text(f_mid, label, 20, y + (ROW_H - font_h(f_mid)) / 2, on ? C_ONSEL : C_TEXT, lw);
         if (ents[idx].type == T_DIR) icon_chev(rw - 22, y + ROW_H / 2, 6, on ? C_ONSEL : C_DIM);
     }
     if (nent > rv) {                                  /* kaydirma cubugu */
