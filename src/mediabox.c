@@ -1,4 +1,4 @@
-/*
+a/*
  * mediabox - goodluckOS (R36S clone, GA36-MB): MP3 player + PDF reader + MP4/MKV/AVI video player.
  * Arayuz dili: Ingilizce (varsayilan) / Turkce, ana menude Y ile degisir.
  * SDL2 + SDL2_ttf (cihazda var), dr_mp3 (MP3 cozucu), MuPDF (PDF cizici, statik).
@@ -465,27 +465,6 @@ static int pill(int xr, int y, const char *s, SDL_Color bg, SDL_Color fg) {
     int w = text_w(f_tiny, s) + 18;
     pill_l(xr - w, y, s, bg, fg);
     return xr - w - 8;
-}
-
-/* alt tus ipuclari: kv = {tus, etiket, tus, etiket, ...}, n cift. Sigmazsa ikinci satira gecer. */
-static void draw_hints(const char *const *kv, int n) {
-    int wid[10], rowi[10], rx[10], kw[10];
-    if (n > 10) n = 10;
-    int x = 20, row = 0;
-    for (int i = 0; i < n; i++) {
-        kw[i] = text_w(f_tiny, kv[2 * i]) + 14;
-        if (kw[i] < 24) kw[i] = 24;
-        wid[i] = kw[i] + 6 + text_w(f_tiny, kv[2 * i + 1]) + 18;
-        if (x + wid[i] - 18 > W - 20 && x > 20 && row < 1) { row++; x = 20; }
-        rowi[i] = row; rx[i] = x; x += wid[i];
-    }
-    int rows = row + 1;
-    for (int i = 0; i < n; i++) {
-        int y = H - 30 - (rows - 1 - rowi[i]) * 26;
-        fill_rr(rx[i], y, kw[i], 22, 7, C_KEY, 255);
-        draw_text_center(f_tiny, kv[2 * i], rx[i] + kw[i] / 2, y + 2, C_TEXT, 0);
-        draw_text(f_tiny, kv[2 * i + 1], rx[i] + kw[i] + 6, y + 2, C_DIM, 0);
-    }
 }
 
 static int has_ext(const char *name, const char *ext) {
@@ -960,8 +939,6 @@ static void reader_draw(void) {
         const char *m = rd_err[0] ? rd_err : TX(X_ERR_PDF);
         fill_rr(60, 170, W - 120, 110, 16, C_CARD, 255);
         draw_text_center(f_mid, m, W / 2, 200, C_RED, W - 130);
-        const char *k[2] = {"B", TX(X_H_BACK)};
-        draw_hints(k, 1);
         return;
     }
     if (ptex) {
@@ -1785,8 +1762,6 @@ static void v_draw(void) {
         const char *m = v_err[0] ? v_err : TX(X_ERR_VOPEN);
         fill_rr(60, 170, W - 120, 110, 16, C_CARD, 255);
         draw_text_center(f_mid, m, W / 2, 200, C_RED, W - 130);
-        const char *k[2] = {"B", TX(X_H_BACK)};
-        draw_hints(k, 1);
         return;
     }
     if (v_tex && v_have_frame) {
@@ -1855,15 +1830,15 @@ static void v_draw(void) {
 }
 
 /* ---------------------------------------------------------------- cizim: ekranlar */
-#define ROW_H 40
-#define HOME_H 56
-#define LIST_Y 54
+#define ROW_H 48
+#define HOME_H 48
+#define LIST_Y 48
 
 static int np_visible(void) { return playing() && (scr == S_HOME || scr == S_BROWSE); }
 
 static int rows_visible(void) {
     if (scr == S_HOME) return nent > 0 ? nent : 1;
-    int bottom = 440;
+    int bottom = H;
     return (bottom - LIST_Y) / ROW_H;
 }
 
@@ -1879,14 +1854,14 @@ static void list_clamp(void) {
 
 static void draw_header(const char *title, SDL_Color col) {
     (void)col;
-    fill_grad(0, 0, W, 53, 0, C_HDR_T, C_HDR_B);
-    fill(0, 53, W, 1, C_HDR_LN, 255);
+    fill_grad(0, 0, W, 47, 0, C_HDR_T, C_HDR_B);
+    fill(0, 47, W, 1, C_HDR_LN, 255);
     if (playing()) {                                    /* sol: calma durumu */
-        if (a_paused) icon_pause(26, 27, 8, C_ACC); else icon_play(24, 27, 8, C_ACC);
+        if (a_paused) icon_pause(26, 24, 8, C_ACC); else icon_play(24, 24, 8, C_ACC);
     }
-    draw_text_center(f_big, title, W / 2, 10, C_TEXT, W - 200);
+    draw_text_center(f_mid, title, W / 2, (47 - TTF_FontHeight(f_mid)) / 2, C_TEXT, W - 200);
     int bp = batt_pct();                                /* sag: pil */
-    if (bp >= 0) icon_battery(W - 18, 27, bp);
+    if (bp >= 0) icon_battery(W - 18, 24, bp);
 }
 
 static void home_info(EType t, const char **title, const char **sub, SDL_Color *col) {
@@ -1909,14 +1884,12 @@ static void draw_home(void) {
         home_info(ents[i].type, &title, &sub, &col);
         if (on) fill_grad(0, y, W, HOME_H, 0, C_SEL_T, C_SEL_B);
         else    fill(0, y + HOME_H - 1, W, 1, C_SEP, 255);
-        draw_text(f_big, title, 24, y + (HOME_H - TTF_FontHeight(f_big)) / 2, on ? C_ONSEL : C_TEXT, W - 220);
+        draw_text(f_mid, title, 20, y + (HOME_H - TTF_FontHeight(f_mid)) / 2, on ? C_ONSEL : C_TEXT, W - 220);
         if (ents[i].type == T_CAT_LANG)
-            draw_text_right(f_mid, sub, W - 24, y + (HOME_H - TTF_FontHeight(f_mid)) / 2, on ? C_SELDIM : C_DIM);
+            draw_text_right(f_mid, sub, W - 20, y + (HOME_H - TTF_FontHeight(f_mid)) / 2, on ? C_SELDIM : C_DIM);
         else
-            icon_chev(W - 28, y + HOME_H / 2, 8, on ? C_ONSEL : C_DIM);
+            icon_chev(W - 24, y + HOME_H / 2, 7, on ? C_ONSEL : C_DIM);
     }
-    const char *k[8] = {"A", TX(X_H_OPEN), "Y", TX(X_H_LANG), "B", TX(X_H_EXIT), "Start", TX(X_H_NOWPLAYING)};
-    draw_hints(k, pl_n ? 4 : 3);
 }
 
 static void draw_browse(void) {
@@ -1960,8 +1933,6 @@ static void draw_browse(void) {
         fill_rr(W - 11, LIST_Y, 6, th_, 3, C_PILL, 255);
         fill_rr(W - 11, by, 6, bh, 3, C_DIM, 255);
     }
-    const char *k[8] = {"A", TX(X_H_OPEN), "B", TX(X_H_BACK), "L/R", TX(X_H_PAGE), "Start", TX(X_H_NOWPLAYING)};
-    draw_hints(k, pl_n ? 4 : 3);
 }
 
 static void draw_help(void) {
@@ -1973,7 +1944,7 @@ static void draw_help(void) {
         {X_HELP_BOOK_T,  X_HELP_BOOK_1,  X_HELP_BOOK_2,  CC_BOOKS},
         {X_HELP_DIR_T,   X_HELP_DIR_1,   X_HELP_DIR_2,   CC_LANG},
     };
-    int y = 66;
+    int y = 60;
     for (int i = 0; i < 4; i++) {
         draw_text(f_small, TX(sec[i].t), 20, y, C_ACC, W - 40);
         draw_text(f_tiny, TX(sec[i].l1), 20, y + 25, C_TEXT, W - 40);
@@ -1982,8 +1953,6 @@ static void draw_help(void) {
         y += 76;
     }
     draw_text(f_tiny, TX(X_HELP_LANG), 20, y + 2, C_AMB, W - 40);
-    const char *k[2] = {"B", TX(X_H_BACK)};
-    draw_hints(k, 1);
 }
 
 static void draw_player(void) {
@@ -1991,35 +1960,33 @@ static void draw_player(void) {
     draw_header(TX(X_NOW_PLAYING), CC_MUSIC);
     if (!pl_n || !playing()) {
         draw_text_center(f_mid, play_err[0] ? play_err : TX(X_NOTHING), W / 2, 200, C_DIM, W - 60);
-        const char *k[2] = {"B", TX(X_H_BACK)};
-        draw_hints(k, 1);
         return;
     }
-    fill_rr(30, 74, 190, 190, 8, C_ART1, 255);
-    fill_grad(34, 78, 182, 182, 5, C_HDR_T, C_ART2);
-    icon_note(125, 169, 52, C_ARTIC);
+    fill_rr(24, 68, 200, 200, 8, C_ART1, 255);
+    fill_grad(28, 72, 192, 192, 5, C_HDR_T, C_ART2);
+    icon_note(124, 168, 56, C_ARTIC);
 
     char t[300];
     title_from_path(pl[pl_i], t, sizeof t);
-    draw_text(f_big, t, 246, 88, C_TEXT, W - 266);
+    draw_text(f_big, t, 248, 84, C_TEXT, W - 268);
     char dir[MAXP];
     snprintf(dir, sizeof dir, "%s", pl[pl_i]);
     char *s = strrchr(dir, '/'); if (s) *s = 0;
-    draw_text(f_small, base_name(dir), 246, 134, C_DIM, W - 266);
+    draw_text(f_small, base_name(dir), 248, 132, C_DIM, W - 268);
     char info[64];
     snprintf(info, sizeof info, "%d / %d", pl_i + 1, pl_n);
-    draw_text(f_small, info, 246, 162, C_DIM, 0);
+    draw_text(f_small, info, 248, 160, C_DIM, 0);
 
     char st[96];                                        /* shuffle / repeat: duz yazi */
     snprintf(st, sizeof st, "%s: %s", TX(X_SHUFFLE), shuffle ? TX(X_ON) : TX(X_OFF));
-    draw_text(f_small, st, 246, 204, shuffle ? C_ACC : C_DIM, W - 266);
+    draw_text(f_small, st, 248, 208, shuffle ? C_ACC : C_DIM, W - 268);
     snprintf(st, sizeof st, "%s: %s", TX(X_REPEAT),
              repeat_mode == 0 ? TX(X_OFF) : repeat_mode == 1 ? TX(X_LIST) : TX(X_ONE));
-    draw_text(f_small, st, 246, 230, repeat_mode ? C_ACC : C_DIM, W - 266);
+    draw_text(f_small, st, 248, 234, repeat_mode ? C_ACC : C_DIM, W - 268);
 
     double el = elapsed_sec();
     double tot = total_frames ? (double)total_frames / (double)rate : 0;
-    int bx = 30, bw = W - 60, by = 322;                 /* iPod ilerleme cubugu */
+    int bx = 24, bw = W - 48, by = 386;                 /* iPod ilerleme cubugu */
     fill(bx - 1, by - 1, bw + 2, 18, C_HDR_LN, 255);
     fill_grad(bx, by, bw, 16, 0, C_ART1, C_CARD);
     if (tot > 0) {
@@ -2037,9 +2004,6 @@ static void draw_player(void) {
         draw_text_right(f_small, r, bx + bw, by + 24, C_TEXT);
     }
 
-    const char *k[14] = {"A", TX(X_H_PAUSE), "< >", TX(X_H_SEEK), "L/R", TX(X_H_TRACK),
-                         "X", TX(X_SHUFFLE), "Y", TX(X_REPEAT), "Select", TX(X_H_STOP), "B", TX(X_H_BACK)};
-    draw_hints(k, 7);
 }
 
 static void draw_screen(void) {
