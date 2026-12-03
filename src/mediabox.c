@@ -112,6 +112,7 @@ enum {
     X_HELP_BOOK_T, X_HELP_BOOK_1, X_HELP_BOOK_2,
     X_HELP_DIR_T, X_HELP_DIR_1, X_HELP_DIR_2,
     X_HELP_LANG,
+    X_N_OF,
     X_N
 };
 
@@ -192,8 +193,9 @@ static const char *const STR[X_N][2] = {
                         "/home/player/music    /home/player/books    /home/player/videos"},
     [X_HELP_DIR_2]   = {"Same folder names on the external card: /media/external/...",
                         "Те же папки на внешней карте: /media/external/..."},
-    [X_HELP_LANG]    = {"Y on the main menu switches between English and Turkish",
+    [X_HELP_LANG]    = {"Y on the main menu switches between English and Russian",
                         "Y в главном меню переключает English и Русский"},
+    [X_N_OF]         = {"%d of %d", "%d из %d"},
 };
 #define TX(id) (STR[id][lang])
 
@@ -324,7 +326,6 @@ static const SDL_Color C_PILL   = {222, 225, 230, 255};
 static const SDL_Color C_CARD   = {242, 243, 246, 255};
 static const SDL_Color C_ART1   = {196, 202, 213, 255};
 static const SDL_Color C_ART2   = {226, 230, 237, 255};
-static const SDL_Color C_ARTIC  = {112, 122, 140, 255};
 static const SDL_Color C_SEP    = {222, 224, 229, 255};     /* satir ayirici */
 static const SDL_Color C_BATT_T = {132, 214, 110, 255};
 static const SDL_Color C_BATT_B = {52, 164, 56, 255};
@@ -451,15 +452,15 @@ static int batt_pct(void) {
 
 /* iPod tarzi pil: xr sag kenar, cy dikey orta */
 static void icon_battery(int xr, int cy, int pct) {
-    int w = 30, x = xr - w - 3;
+    int w = 38, x = xr - w - 3;
     SDL_Color edge = {96, 102, 114, 255};
-    fill_rr(x, cy - 8, w, 16, 3, edge, 255);
-    fill_rr(x + w, cy - 3, 3, 6, 1, edge, 255);
-    fill_rr(x + 2, cy - 6, w - 4, 12, 2, (SDL_Color){240, 242, 245, 255}, 255);
+    fill_rr(x, cy - 9, w, 18, 3, edge, 255);
+    fill_rr(x + w, cy - 4, 3, 8, 1, edge, 255);
+    fill_rr(x + 2, cy - 7, w - 4, 14, 2, (SDL_Color){240, 242, 245, 255}, 255);
     int fw = (w - 4) * pct / 100;
     if (fw > 0) {
-        if (pct <= 15) fill_rr(x + 2, cy - 6, fw, 12, 2, C_RED, 255);
-        else fill_grad(x + 2, cy - 6, fw, 12, 2, C_BATT_T, C_BATT_B);
+        if (pct <= 15) fill_rr(x + 2, cy - 7, fw, 14, 2, C_RED, 255);
+        else fill_grad(x + 2, cy - 7, fw, 14, 2, C_BATT_T, C_BATT_B);
     }
 }
 
@@ -1838,9 +1839,9 @@ static void v_draw(void) {
 }
 
 /* ---------------------------------------------------------------- cizim: ekranlar */
-#define ROW_H 48
-#define HOME_H 48
-#define LIST_Y 48
+#define ROW_H 52
+#define HOME_H 52
+#define LIST_Y 56
 
 static int np_visible(void) { return playing() && (scr == S_HOME || scr == S_BROWSE); }
 
@@ -1860,16 +1861,30 @@ static void list_clamp(void) {
     if (topi < 0) topi = 0;
 }
 
+/* saat: "9:30 PM" */
+static void clock_str(char *o, size_t n) {
+    time_t t = time(NULL);
+    struct tm tmv;
+    localtime_r(&t, &tmv);
+    int h = tmv.tm_hour % 12;
+    if (h == 0) h = 12;
+    snprintf(o, n, "%d:%02d %s", h, tmv.tm_min, tmv.tm_hour < 12 ? "AM" : "PM");
+}
+
 static void draw_header(const char *title, SDL_Color col) {
     (void)col;
-    fill_grad(0, 0, W, 47, 0, C_HDR_T, C_HDR_B);
-    fill(0, 47, W, 1, C_HDR_LN, 255);
-    if (playing()) {                                    /* sol: calma durumu */
-        if (a_paused) icon_pause(26, 24, 8, C_ACC); else icon_play(24, 24, 8, C_ACC);
+    int ty = (55 - font_h(f_mid)) / 2;
+    fill_grad(0, 0, W, 55, 0, C_HDR_T, C_HDR_B);
+    fill(0, 55, W, 1, C_HDR_LN, 255);
+    char tm[16];
+    clock_str(tm, sizeof tm);
+    draw_text(f_mid, tm, 16, ty, C_TEXT, 150);                       /* sol: saat */
+    if (title && title[0]) draw_text_center(f_mid, title, W / 2, ty, C_TEXT, W - 260);
+    int bp = batt_pct();                                             /* sag: pil + calma durumu */
+    if (bp >= 0) icon_battery(W - 14, 28, bp);
+    if (playing()) {
+        if (a_paused) icon_pause(W - 92, 28, 9, C_ACC); else icon_play(W - 94, 28, 9, C_ACC);
     }
-    draw_text_center(f_mid, title, W / 2, (47 - font_h(f_mid)) / 2, C_TEXT, W - 200);
-    int bp = batt_pct();                                /* sag: pil */
-    if (bp >= 0) icon_battery(W - 18, 24, bp);
 }
 
 static void home_info(EType t, const char **title, const char **sub, SDL_Color *col) {
@@ -1952,7 +1967,7 @@ static void draw_help(void) {
         {X_HELP_BOOK_T,  X_HELP_BOOK_1,  X_HELP_BOOK_2,  CC_BOOKS},
         {X_HELP_DIR_T,   X_HELP_DIR_1,   X_HELP_DIR_2,   CC_LANG},
     };
-    int y = 60;
+    int y = 66;
     for (int i = 0; i < 4; i++) {
         draw_text(f_small, TX(sec[i].t), 20, y, C_ACC, W - 40);
         draw_text(f_tiny, TX(sec[i].l1), 20, y + 25, C_TEXT, W - 40);
@@ -1963,55 +1978,400 @@ static void draw_help(void) {
     draw_text(f_tiny, TX(X_HELP_LANG), 20, y + 2, C_AMB, W - 40);
 }
 
+/* ---------------------------------------------------------------- kapak resmi */
+/* Once MP3 icindeki ID3v2 etiketi (APIC / PIC), yoksa sarki klasorundeki cover.jpg / folder.jpg.
+ * JPEG/PNG cozumu MuPDF ile yapilir (zaten bagli), resim en fazla COVER_MAX px'e kucultulur. */
+#define COVER_MAX 320
+#define MD_N 256
+static char md_title[MD_N], md_artist[MD_N], md_album[MD_N];   /* ID3: baslik / sanatci / album */
+static SDL_Texture *cv_tex;
+static int cv_w, cv_h;
+static char cv_for[MAXP];
+
+static void cover_free(void) {
+    if (cv_tex) { SDL_DestroyTexture(cv_tex); cv_tex = NULL; }
+    cv_w = cv_h = 0;
+}
+
+static unsigned id3_syncsafe(const unsigned char *p) {
+    return ((unsigned)(p[0] & 0x7f) << 21) | ((unsigned)(p[1] & 0x7f) << 14) |
+           ((unsigned)(p[2] & 0x7f) << 7) | (unsigned)(p[3] & 0x7f);
+}
+
+/* "unsynchronisation": FF 00 -> FF (yerinde); yeni uzunlugu dondurur */
+static size_t id3_unsync(unsigned char *b, size_t n) {
+    size_t j = 0;
+    for (size_t i = 0; i < n; i++) {
+        b[j++] = b[i];
+        if (b[i] == 0xFF && i + 1 < n && b[i + 1] == 0x00) i++;
+    }
+    return j;
+}
+
+/* APIC (v2.3/2.4) veya PIC (v2.2) govdesinden resim baytlarini ayir */
+static int id3_pic_payload(const unsigned char *p, size_t len, int v2,
+                           const unsigned char **img, size_t *imglen, int *ptype) {
+    if (len < 6) return 0;
+    int enc = p[0];
+    size_t i = 1;
+    if (v2) i = 4;                                          /* 3 baytlik resim bicimi */
+    else { while (i < len && p[i]) i++; i++; }              /* MIME turu */
+    if (i >= len) return 0;
+    *ptype = p[i++];
+    if (enc == 1 || enc == 2) {                             /* UTF-16 aciklama */
+        while (i + 1 < len && !(p[i] == 0 && p[i + 1] == 0)) i += 2;
+        i += 2;
+    } else {
+        while (i < len && p[i]) i++;
+        i++;
+    }
+    if (i >= len) return 0;
+    *img = p + i;
+    *imglen = len - i;
+    return 1;
+}
+
+/* ID3v2 etiketini okur; kapak bulunursa tamponu dondurur (free() edilmeli); resim bilgisi img ve imglen icine yazilir */
+static size_t put_utf8(char *o, size_t cap, size_t pos, unsigned cp) {
+    char t[4];
+    size_t k;
+    if (cp < 0x80) { t[0] = (char)cp; k = 1; }
+    else if (cp < 0x800) { t[0] = (char)(0xC0 | (cp >> 6)); t[1] = (char)(0x80 | (cp & 0x3F)); k = 2; }
+    else if (cp < 0x10000) {
+        t[0] = (char)(0xE0 | (cp >> 12)); t[1] = (char)(0x80 | ((cp >> 6) & 0x3F)); t[2] = (char)(0x80 | (cp & 0x3F)); k = 3;
+    } else {
+        t[0] = (char)(0xF0 | (cp >> 18)); t[1] = (char)(0x80 | ((cp >> 12) & 0x3F));
+        t[2] = (char)(0x80 | ((cp >> 6) & 0x3F)); t[3] = (char)(0x80 | (cp & 0x3F)); k = 4;
+    }
+    if (pos + k + 1 > cap) return pos;
+    memcpy(o + pos, t, k);
+    return pos + k;
+}
+
+/* ID3 metin kadrini (ilk bayt = kodlama) UTF-8'e cevir; birden cok deger varsa ilki */
+static void id3_text(const unsigned char *p, size_t len, char *out, size_t cap) {
+    out[0] = 0;
+    if (len < 2 || cap < 8) return;
+    int enc = p[0];
+    p++; len--;
+    size_t o = 0;
+    if (enc == 0 || enc == 3) {                             /* ISO-8859-1 / UTF-8 */
+        for (size_t i = 0; i < len && p[i]; i++) {
+            if (enc == 0) o = put_utf8(out, cap, o, p[i]);
+            else if (o + 1 < cap) out[o++] = (char)p[i];
+        }
+    } else {                                                /* UTF-16 (BOM'lu) / UTF-16BE */
+        int be = enc == 2;
+        size_t i = 0;
+        if (enc == 1 && len >= 2) {
+            if (p[0] == 0xFF && p[1] == 0xFE) { be = 0; i = 2; }
+            else if (p[0] == 0xFE && p[1] == 0xFF) { be = 1; i = 2; }
+        }
+        for (; i + 1 < len; i += 2) {
+            unsigned u = be ? (((unsigned)p[i] << 8) | p[i + 1]) : (((unsigned)p[i + 1] << 8) | p[i]);
+            if (u == 0) break;
+            if (u >= 0xD800 && u < 0xDC00 && i + 3 < len) {
+                unsigned u2 = be ? (((unsigned)p[i + 2] << 8) | p[i + 3]) : (((unsigned)p[i + 3] << 8) | p[i + 2]);
+                if (u2 >= 0xDC00 && u2 < 0xE000) { u = 0x10000 + ((u - 0xD800) << 10) + (u2 - 0xDC00); i += 2; }
+            }
+            o = put_utf8(out, cap, o, u);
+        }
+    }
+    out[o] = 0;
+    while (o > 0 && (out[o - 1] == ' ' || out[o - 1] == '\r' || out[o - 1] == '\n')) out[--o] = 0;
+}
+
+/* ID3v1 (dosya sonundaki 128 bayt): baslik / sanatci / album */
+static void id3v1_field(const unsigned char *p, char *out, size_t cap) {
+    size_t n = 30;
+    while (n > 0 && (p[n - 1] == 0 || p[n - 1] == ' ')) n--;
+    size_t o = 0;
+    for (size_t i = 0; i < n && p[i]; i++) o = put_utf8(out, cap, o, p[i]);
+    out[o] = 0;
+}
+
+static void id3v1_read(const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return;
+    unsigned char t[128];
+    if (fseek(f, -128, SEEK_END) == 0 && fread(t, 1, 128, f) == 128 && memcmp(t, "TAG", 3) == 0) {
+        id3v1_field(t + 3, md_title, MD_N);
+        id3v1_field(t + 33, md_artist, MD_N);
+        id3v1_field(t + 63, md_album, MD_N);
+    }
+    fclose(f);
+}
+
+static unsigned char *id3_cover(const char *path, const unsigned char **img, size_t *imglen) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    unsigned char h[10];
+    if (fread(h, 1, 10, f) != 10 || memcmp(h, "ID3", 3) != 0 || h[3] < 2 || h[3] > 4) { fclose(f); return NULL; }
+    int ver = h[3];
+    size_t tsz = id3_syncsafe(h + 6);
+    if (tsz < 10 || tsz > 16u * 1024 * 1024) { fclose(f); return NULL; }
+    unsigned char *b = (unsigned char *)malloc(tsz);
+    if (!b) { fclose(f); return NULL; }
+    size_t got = fread(b, 1, tsz, f);
+    fclose(f);
+    tsz = got;
+    if ((h[5] & 0x80) && ver < 4) tsz = id3_unsync(b, tsz);
+
+    size_t pos = 0;
+    if ((h[5] & 0x40) && ver >= 3) {                        /* genisletilmis baslik */
+        if (tsz < 4) { free(b); return NULL; }
+        pos = ver == 4 ? id3_syncsafe(b)
+                       : ((((size_t)b[0] << 24) | ((size_t)b[1] << 16) | ((size_t)b[2] << 8) | b[3]) + 4);
+    }
+    int v2 = ver == 2;
+    size_t hdr = v2 ? 6 : 10;
+    const unsigned char *best = NULL;
+    size_t bestlen = 0;
+    int bestt = -1;
+    while (pos + hdr <= tsz && b[pos]) {
+        size_t sz;
+        if (v2) sz = ((size_t)b[pos + 3] << 16) | ((size_t)b[pos + 4] << 8) | b[pos + 5];
+        else if (ver == 4) sz = id3_syncsafe(b + pos + 4);
+        else sz = ((size_t)b[pos + 4] << 24) | ((size_t)b[pos + 5] << 16) | ((size_t)b[pos + 6] << 8) | b[pos + 7];
+        if (sz > tsz - pos - hdr) break;
+        unsigned char *pd = b + pos + hdr;
+        size_t plen = sz;
+        const unsigned char *id = b + pos;
+        int is_pic = v2 ? memcmp(id, "PIC", 3) == 0 : memcmp(id, "APIC", 4) == 0;
+        int kind = 0;                                       /* 1 baslik, 2 sanatci, 3 album */
+        if (v2) kind = !memcmp(id, "TT2", 3) ? 1 : !memcmp(id, "TP1", 3) ? 2 : !memcmp(id, "TAL", 3) ? 3 : 0;
+        else    kind = !memcmp(id, "TIT2", 4) ? 1 : !memcmp(id, "TPE1", 4) ? 2 : !memcmp(id, "TALB", 4) ? 3 : 0;
+        int skip = 0;
+        if ((is_pic || kind) && !v2) {
+            unsigned char fl = b[pos + 9];
+            if (ver == 3) {
+                if (fl & 0xC0) skip = 1;                    /* sikistirilmis / sifreli */
+                else if ((fl & 0x20) && plen > 1) { pd++; plen--; }
+            } else {
+                if (fl & 0x0C) skip = 1;
+                else {
+                    if ((fl & 0x40) && plen > 1) { pd++; plen--; }
+                    if ((fl & 0x01) && plen > 4) { pd += 4; plen -= 4; }
+                    if (fl & 0x02) plen = id3_unsync(pd, plen);
+                }
+            }
+        }
+        if (kind && !skip) {
+            char *dst = kind == 1 ? md_title : kind == 2 ? md_artist : md_album;
+            if (!dst[0]) id3_text(pd, plen, dst, MD_N);
+        }
+        if (is_pic && !skip) {
+            const unsigned char *im;
+            size_t il;
+            int t;
+            if (id3_pic_payload(pd, plen, v2, &im, &il, &t) && il > 16 && (!best || (t == 3 && bestt != 3))) {
+                best = im; bestlen = il; bestt = t;
+            }
+        }
+        pos += hdr + sz;
+    }
+    if (!best) { free(b); return NULL; }
+    *img = best;
+    *imglen = bestlen;
+    return b;
+}
+
+static unsigned char *read_whole(const char *path, size_t *n) {
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END);
+    long sz = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    if (sz < 16 || sz > 16L * 1024 * 1024) { fclose(f); return NULL; }
+    unsigned char *b = (unsigned char *)malloc((size_t)sz);
+    if (b && fread(b, 1, (size_t)sz, f) != (size_t)sz) { free(b); b = NULL; }
+    fclose(f);
+    if (b) *n = (size_t)sz;
+    return b;
+}
+
+/* sarkinin klasorunde cover.jpg / folder.jpg vb. */
+static unsigned char *folder_cover(const char *track, size_t *n) {
+    static const char *const names[] = {
+        "cover.jpg", "folder.jpg", "front.jpg", "album.jpg", "cover.jpeg", "cover.png", "folder.png",
+        "front.png", "Cover.jpg", "Folder.jpg", "Front.jpg", "Cover.png", "Folder.png", NULL };
+    char dir[MAXP], p[MAXP + 32];
+    snprintf(dir, sizeof dir, "%s", track);
+    char *sl = strrchr(dir, '/');
+    if (!sl) return NULL;
+    *sl = 0;
+    for (int i = 0; names[i]; i++) {
+        snprintf(p, sizeof p, "%s/%s", dir, names[i]);
+        unsigned char *b = read_whole(p, n);
+        if (b) return b;
+    }
+    return NULL;
+}
+
+/* JPEG/PNG baytlarindan (en fazla COVER_MAX px) SDL dokusu uret */
+static SDL_Texture *cover_texture(const unsigned char *data, size_t n, int *ow, int *oh) {
+    fz_context *cx = fz_new_context(NULL, NULL, 8 * 1024 * 1024);
+    if (!cx) return NULL;
+    fz_buffer *buf = NULL;
+    fz_image *img = NULL;
+    fz_pixmap *pix = NULL, *rgb = NULL;
+    SDL_Texture *tex = NULL;
+    int w = 0, h = 0;
+    fz_var(buf); fz_var(img); fz_var(pix); fz_var(rgb); fz_var(tex); fz_var(w); fz_var(h);
+
+    fz_try(cx) {
+        buf = fz_new_buffer_from_copied_data(cx, data, n);
+        img = fz_new_image_from_buffer(cx, buf);
+        fz_matrix m = fz_scale(COVER_MAX, COVER_MAX);       /* buyuk JPEG'leri daha kucuk cozmek icin ipucu */
+        int iw = 0, ih = 0;
+        pix = fz_get_pixmap_from_image(cx, img, NULL, &m, &iw, &ih);
+        rgb = fz_convert_pixmap(cx, pix, fz_device_rgb(cx), NULL, NULL, fz_default_color_params, 0);
+
+        int sw = fz_pixmap_width(cx, rgb), sh = fz_pixmap_height(cx, rgb);
+        int st = fz_pixmap_stride(cx, rgb), nc = fz_pixmap_components(cx, rgb);
+        const unsigned char *sm = fz_pixmap_samples(cx, rgb);
+        if (sw < 1 || sh < 1 || nc < 3 || !sm) fz_throw(cx, FZ_ERROR_GENERIC, "kapak");
+
+        int dw = sw, dh = sh;
+        if (sw > COVER_MAX || sh > COVER_MAX) {
+            if (sw >= sh) { dw = COVER_MAX; dh = (int)((long)sh * COVER_MAX / sw); }
+            else          { dh = COVER_MAX; dw = (int)((long)sw * COVER_MAX / sh); }
+            if (dw < 1) dw = 1;
+            if (dh < 1) dh = 1;
+        }
+        Uint32 *out = (Uint32 *)malloc((size_t)dw * (size_t)dh * 4);
+        if (!out) fz_throw(cx, FZ_ERROR_GENERIC, "bellek");
+        for (int dy = 0; dy < dh; dy++) {                   /* alan ortalamasi ile kucultme */
+            int y0 = (int)((long)dy * sh / dh), y1 = (int)((long)(dy + 1) * sh / dh);
+            if (y1 <= y0) y1 = y0 + 1;
+            for (int dx = 0; dx < dw; dx++) {
+                int x0 = (int)((long)dx * sw / dw), x1 = (int)((long)(dx + 1) * sw / dw);
+                if (x1 <= x0) x1 = x0 + 1;
+                unsigned long r = 0, g = 0, b = 0, cnt = 0;
+                for (int y = y0; y < y1; y++) {
+                    const unsigned char *row = sm + (size_t)y * (size_t)st;
+                    for (int x = x0; x < x1; x++) {
+                        const unsigned char *px_ = row + (size_t)x * (size_t)nc;
+                        r += px_[0]; g += px_[1]; b += px_[2]; cnt++;
+                    }
+                }
+                out[(size_t)dy * (size_t)dw + (size_t)dx] =
+                    0xFF000000u | ((Uint32)(r / cnt) << 16) | ((Uint32)(g / cnt) << 8) | (Uint32)(b / cnt);
+            }
+        }
+        tex = SDL_CreateTexture(R, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, dw, dh);
+        if (tex) SDL_UpdateTexture(tex, NULL, out, dw * 4);
+        free(out);
+        w = dw; h = dh;
+    }
+    fz_always(cx) {
+        fz_drop_pixmap(cx, rgb);
+        fz_drop_pixmap(cx, pix);
+        fz_drop_image(cx, img);
+        fz_drop_buffer(cx, buf);
+    }
+    fz_catch(cx) {
+        if (tex) { SDL_DestroyTexture(tex); tex = NULL; }
+    }
+    fz_drop_context(cx);
+    if (tex) { *ow = w; *oh = h; }
+    return tex;
+}
+
+/* calan sarki degistiyse kapagi yeniden yukle */
+static void cover_update(const char *path) {
+    if (strcmp(cv_for, path) == 0) return;
+    snprintf(cv_for, sizeof cv_for, "%s", path);
+    cover_free();
+    md_title[0] = md_artist[0] = md_album[0] = 0;
+    const unsigned char *img = NULL;
+    size_t n = 0;
+    unsigned char *base = id3_cover(path, &img, &n);
+    if (base) { cv_tex = cover_texture(img, n, &cv_w, &cv_h); free(base); }
+    if (!md_title[0] && !md_artist[0] && !md_album[0]) id3v1_read(path);
+    if (!cv_tex) {
+        base = folder_cover(path, &n);
+        if (base) { cv_tex = cover_texture(base, n, &cv_w, &cv_h); free(base); }
+    }
+}
+
 static void draw_player(void) {
     draw_bg();
-    draw_header(TX(X_NOW_PLAYING), CC_MUSIC);
+    draw_header("", CC_MUSIC);
     if (!pl_n || !playing()) {
         draw_text_center(f_mid, play_err[0] ? play_err : TX(X_NOTHING), W / 2, 200, C_DIM, W - 60);
         return;
     }
-    fill_rr(24, 68, 200, 200, 8, C_ART1, 255);
-    fill_grad(28, 72, 192, 192, 5, C_HDR_T, C_ART2);
-    icon_note(124, 168, 56, C_ARTIC);
+    cover_update(pl[pl_i]);
 
+    /* solda buyuk kare kapak */
+    const int ax = 26, ay = 94, as = 288;
+    if (cv_tex) {
+        float sc = fminf((float)as / (float)cv_w, (float)as / (float)cv_h);
+        int rw = (int)((float)cv_w * sc), rh = (int)((float)cv_h * sc);
+        fill(ax, ay, as, as, C_ART2, 255);
+        SDL_Rect dst = { ax + (as - rw) / 2, ay + (as - rh) / 2, rw, rh };
+        SDL_RenderCopy(R, cv_tex, NULL, &dst);
+    } else {
+        fill_grad(ax, ay, as, as, 0, (SDL_Color){146, 150, 150, 255}, (SDL_Color){162, 166, 166, 255});
+        icon_note(ax + as / 2 + 5, ay + as / 2 + 6, 90, (SDL_Color){110, 114, 114, 255});   /* golge */
+        icon_note(ax + as / 2, ay + as / 2, 90, C_ONSEL);
+    }
+    fill(ax - 1, ay - 1, as + 2, 1, C_ART1, 255);                  /* ince cerceve */
+    fill(ax - 1, ay + as, as + 2, 1, C_ART1, 255);
+    fill(ax - 1, ay, 1, as, C_ART1, 255);
+    fill(ax + as, ay, 1, as, C_ART1, 255);
+
+    /* sagda: baslik / sanatci / album / "N of M" */
+    int tx = ax + as + 22, tw = W - tx - 12;
     char t[300];
-    title_from_path(pl[pl_i], t, sizeof t);
-    draw_text(f_big, t, 248, 84, C_TEXT, W - 268);
+    if (md_title[0]) snprintf(t, sizeof t, "%s", md_title);
+    else title_from_path(pl[pl_i], t, sizeof t);
+    TTF_Font *tfont = text_w(f_big, t) > tw ? f_mid : f_big;   /* sigmazsa kucuk punto */
+    draw_text(tfont, t, tx, ay + (tfont == f_big ? 9 : 14), C_TEXT, tw);
     char dir[MAXP];
     snprintf(dir, sizeof dir, "%s", pl[pl_i]);
-    char *s = strrchr(dir, '/'); if (s) *s = 0;
-    draw_text(f_small, base_name(dir), 248, 132, C_DIM, W - 268);
+    char *sl = strrchr(dir, '/'); if (sl) *sl = 0;
+    if (md_artist[0]) draw_text(f_mid, md_artist, tx, ay + 55, C_DIM, tw);
+    draw_text(f_mid, md_album[0] ? md_album : base_name(dir), tx, ay + 89, C_DIM, tw);
     char info[64];
-    snprintf(info, sizeof info, "%d / %d", pl_i + 1, pl_n);
-    draw_text(f_small, info, 248, 160, C_DIM, 0);
+    snprintf(info, sizeof info, TX(X_N_OF), pl_i + 1, pl_n);
+    draw_text(f_small, info, tx, ay + 162, C_DIM, 0);
 
-    char st[96];                                        /* shuffle / repeat: duz yazi */
-    snprintf(st, sizeof st, "%s: %s", TX(X_SHUFFLE), shuffle ? TX(X_ON) : TX(X_OFF));
-    draw_text(f_small, st, 248, 208, shuffle ? C_ACC : C_DIM, W - 268);
-    snprintf(st, sizeof st, "%s: %s", TX(X_REPEAT),
-             repeat_mode == 0 ? TX(X_OFF) : repeat_mode == 1 ? TX(X_LIST) : TX(X_ONE));
-    draw_text(f_small, st, 248, 234, repeat_mode ? C_ACC : C_DIM, W - 268);
+    char st[96];                                        /* shuffle / repeat: yalnizca acikken */
+    int sy = ay + 214;
+    if (shuffle) {
+        snprintf(st, sizeof st, "%s: %s", TX(X_SHUFFLE), TX(X_ON));
+        draw_text(f_small, st, tx, sy, C_ACC, tw);
+        sy += 28;
+    }
+    if (repeat_mode) {
+        snprintf(st, sizeof st, "%s: %s", TX(X_REPEAT), repeat_mode == 1 ? TX(X_LIST) : TX(X_ONE));
+        draw_text(f_small, st, tx, sy, C_ACC, tw);
+    }
 
+    /* altta: gecen sure | ilerleme cubugu | kalan sure */
     double el = elapsed_sec();
     double tot = total_frames ? (double)total_frames / (double)rate : 0;
-    int bx = 24, bw = W - 48, by = 386;                 /* iPod ilerleme cubugu */
-    fill(bx - 1, by - 1, bw + 2, 18, C_HDR_LN, 255);
-    fill_grad(bx, by, bw, 16, 0, C_ART1, C_CARD);
+    int by = ay + as + 20, bh = 26;
+    int bx = 110, bw = W - 220;
+    char a[32], b[32];
+    fmt_time(a, sizeof a, el);
+    draw_text(f_mid, a, ax, by + (bh - font_h(f_mid)) / 2, C_TEXT, 0);
+    fill(bx - 1, by - 1, bw + 2, bh + 2, C_HDR_LN, 255);
+    fill_grad(bx, by, bw, bh, 0, C_ART1, C_CARD);
     if (tot > 0) {
         double fr = el / tot; if (fr > 1) fr = 1;
         int fw = (int)(bw * fr);
-        if (fw > 0) fill_grad(bx, by, fw, 16, 0, C_SEL_T, C_SEL_B);
-    }
-    char a[32], b[32];
-    fmt_time(a, sizeof a, el);
-    draw_text(f_small, a, bx, by + 24, C_TEXT, 0);
-    if (tot > 0) {                                      /* kalan sure */
-        char r[40];
+        if (fw > 0) {
+            fill_grad(bx, by, fw, bh, 0, C_SEL_T, C_SEL_B);
+            fill(bx, by + 1, fw, 1, C_ONSEL, 90);       /* parlak ust cizgi */
+        }
         fmt_time(b, sizeof b, tot > el ? tot - el : 0);
+        char r[40];
         snprintf(r, sizeof r, "-%s", b);
-        draw_text_right(f_small, r, bx + bw, by + 24, C_TEXT);
+        draw_text_right(f_mid, r, W - 24, by + (bh - font_h(f_mid)) / 2, C_TEXT);
     }
-
 }
 
 static void draw_screen(void) {
@@ -2219,6 +2579,14 @@ int main(void) {
         if (playing() && (scr == S_PLAYER || np_visible()) && now - last_tick >= 500) {
             last_tick = now;
             dirty = 1;
+        }
+        {
+            static long last_min = -1;
+            long mnow = (long)(time(NULL) / 60);
+            if (mnow != last_min) {
+                last_min = mnow;
+                if (scr != S_VIDEO && scr != S_READER) dirty = 1;
+            }
         }
         if (dirty) {
             dirty = 0;
