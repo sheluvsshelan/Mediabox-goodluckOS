@@ -67,13 +67,23 @@ static int running = 1;
 static int dirty = 1;
 static Screen scr = S_HOME;
 
-static const SDL_Color C_BG   = {245, 245, 247, 255};
-static const SDL_Color C_TEXT = {20, 20, 20, 255};
-static const SDL_Color C_DIM  = {100, 105, 115, 255};
-static const SDL_Color C_ACC  = {0, 122, 255, 255};
-static const SDL_Color C_SEL  = {24, 119, 242, 255};
-static const SDL_Color C_RED  = {232, 92, 92, 255};
-static const SDL_Color C_AMB  = {236, 178, 70, 255};
+/* iPod (klasik) temasi: beyaz zemin, gumus baslik, mavi secim cubugu */
+static const SDL_Color C_BG   = {255, 255, 255, 255};
+static const SDL_Color C_TEXT = {0, 0, 0, 255};
+static const SDL_Color C_DIM  = {125, 128, 135, 255};
+static const SDL_Color C_ACC  = {38, 110, 220, 255};
+static const SDL_Color C_SEL  = {36, 118, 226, 255};
+static const SDL_Color C_RED  = {200, 40, 40, 255};
+static const SDL_Color C_AMB  = {130, 136, 148, 255};
+static const SDL_Color C_ONSEL  = {255, 255, 255, 255};     /* secili satir / koyu ustu yazi */
+static const SDL_Color C_SELDIM = {214, 230, 250, 255};     /* secili satirda soluk yazi */
+static const SDL_Color C_SEL_T  = {94, 165, 242, 255};      /* secim gradyani ust */
+static const SDL_Color C_SEL_B  = {22, 98, 208, 255};       /* secim gradyani alt */
+static const SDL_Color C_HDR_T  = {248, 249, 251, 255};     /* baslik gradyani ust */
+static const SDL_Color C_HDR_B  = {192, 198, 208, 255};     /* baslik gradyani alt */
+static const SDL_Color C_HDR_LN = {140, 146, 158, 255};     /* baslik alt cizgisi */
+static const SDL_Color C_VPILL  = {84, 86, 92, 255};        /* video ustu pill */
+static const SDL_Color C_VDIM   = {196, 198, 204, 255};     /* video ustu soluk yazi */
 
 /* gezgin */
 static Entry *ents; static int nent, ncap;
@@ -83,8 +93,8 @@ static int cat;                 /* 0 muzik, 1 kitaplar, 2 videolar */
 static char roots[2][MAXP]; static int nroots;
 static char msg[160];
 
-/* ---------------------------------------------------------------- dil (EN / TR) */
-typedef enum { L_EN, L_TR } Lang;
+/* ---------------------------------------------------------------- dil (EN / RU) */
+typedef enum { L_EN, L_RU } Lang;
 static Lang lang = L_EN;            /* varsayilan Ingilizce; secim settings.cfg'de saklanir */
 static int home_sel;
 
@@ -107,84 +117,84 @@ enum {
 };
 
 static const char *const STR[X_N][2] = {
-    [X_MUSIC]       = {"Music", "Müzik"},
-    [X_BOOKS]       = {"Books (PDF)", "Kitaplar (PDF)"},
-    [X_VIDEOS]      = {"Videos", "Videolar"},
-    [X_LANGUAGE]    = {"Language", "Dil"},
-    [X_HELP]        = {"Help", "Yardım"},
-    [X_SUB_MUSIC]   = {"MP3 player", "MP3 oynatıcı"},
-    [X_SUB_BOOKS]   = {"PDF reader", "PDF okuyucu"},
-    [X_SUB_VIDEOS]  = {"MP4 / MKV / AVI player", "MP4 / MKV / AVI oynatıcı"},
-    [X_SUB_HELP]    = {"Controls and folders", "Tuşlar ve klasörler"},
-    [X_INTERNAL]    = {"Internal card", "Dahili kart"},
-    [X_EXTERNAL]    = {"External card", "Harici kart"},
-    [X_NO_FILES]    = {"No files in this folder", "Bu klasörde dosya yok"},
-    [X_NO_FOLDER]   = {"Folder not found: %s", "Klasör yok: %s"},
-    [X_ERR_DIR]     = {"Could not open folder", "Klasör açılamadı"},
-    [X_ITEMS]       = {"%d items", "%d öğe"},
-    [X_NOW_PLAYING] = {"Now playing", "Şimdi çalıyor"},
-    [X_NOTHING]     = {"Nothing is playing", "Hiçbir şey çalmıyor"},
-    [X_REPEAT]      = {"Repeat", "Tekrar"},
-    [X_SHUFFLE]     = {"Shuffle", "Karışık"},
-    [X_OFF]         = {"Off", "Kapalı"},
-    [X_ON]          = {"On", "Açık"},
-    [X_LIST]        = {"List", "Liste"},
-    [X_ONE]         = {"One", "Tek"},
-    [X_ERR_MP3]     = {"Could not open MP3", "MP3 açılamadı"},
-    [X_ERR_AUDIO]   = {"Could not open audio device", "Ses aygıtı açılamadı"},
-    [X_LOADING]     = {"Loading...", "Yükleniyor..."},
-    [X_OPENING]     = {"Opening...", "Açılıyor..."},
-    [X_ERR_PAGE]    = {"Could not render page", "Sayfa çizilemedi"},
-    [X_ERR_MUPDF]   = {"Could not start MuPDF", "MuPDF başlatılamadı"},
-    [X_ERR_LOCKED]  = {"Password-protected PDFs are not supported", "Şifreli PDF açılamaz"},
-    [X_ERR_PDF]     = {"Could not open PDF", "PDF açılamadı"},
-    [X_ZOOM_PAGE]   = {"Fit page", "Sayfaya sığdır"},
-    [X_ZOOM_WIDTH]  = {"Fit width", "Genişliğe sığdır"},
-    [X_ERR_VOPEN]   = {"Could not open video", "Video açılamadı"},
-    [X_ERR_VINFO]   = {"Could not read video info", "Video bilgisi okunamadı"},
-    [X_ERR_NOVID]   = {"No video stream found", "Video akışı yok"},
-    [X_ERR_VCODEC]  = {"Unsupported video format (H.264 / MPEG-4 needed)", "Bu video biçimi desteklenmiyor (H.264 / MPEG-4 gerekir)"},
-    [X_ERR_VSIZE]   = {"Invalid video size", "Geçersiz video boyutu"},
-    [X_ERR_VTEX]    = {"Could not create video texture", "Video dokusu oluşturulamadı"},
-    [X_ERR_THREAD]  = {"Could not start decoder thread", "Çözücü iş parçacığı başlatılamadı"},
-    [X_BUFFERING]   = {"Buffering...", "Yükleniyor..."},
-    [X_VOL]         = {"Vol", "Ses"},
-    [X_DROPPED]     = {"Dropped", "Atlanan"},
-    [X_FIT]         = {"Fit", "Sığdır"},
-    [X_FILL]        = {"Fill", "Doldur"},
-    [X_RESUMED]     = {"Continuing from %s   (Y: start over)", "%s konumundan devam ediliyor   (Y: baştan)"},
-    [X_H_OPEN]      = {"Open", "Aç"},
-    [X_H_BACK]      = {"Back", "Geri"},
-    [X_H_EXIT]      = {"Exit", "Çıkış"},
-    [X_H_PAGE]      = {"Page", "Sayfa"},
-    [X_H_NOWPLAYING]= {"Now playing", "Çalan parça"},
-    [X_H_SEEK]      = {"Seek", "Sar"},
-    [X_H_TRACK]     = {"Track", "Parça"},
-    [X_H_PAUSE]     = {"Pause", "Duraklat"},
-    [X_H_STOP]      = {"Stop", "Durdur"},
-    [X_H_LANG]      = {"Language", "Dil"},
-    [X_HELP_MUSIC_T] = {"Music (MP3)", "Müzik (MP3)"},
+    [X_MUSIC]       = {"Music", "Музыка"},
+    [X_BOOKS]       = {"Books (PDF)", "Книги (PDF)"},
+    [X_VIDEOS]      = {"Videos", "Видео"},
+    [X_LANGUAGE]    = {"Language", "Язык"},
+    [X_HELP]        = {"Help", "Справка"},
+    [X_SUB_MUSIC]   = {"MP3 player", "MP3-плеер"},
+    [X_SUB_BOOKS]   = {"PDF reader", "Чтение PDF"},
+    [X_SUB_VIDEOS]  = {"MP4 / MKV / AVI player", "Плеер MP4 / MKV / AVI"},
+    [X_SUB_HELP]    = {"Controls and folders", "Управление и папки"},
+    [X_INTERNAL]    = {"Internal card", "Встроенная карта"},
+    [X_EXTERNAL]    = {"External card", "Внешняя карта"},
+    [X_NO_FILES]    = {"No files in this folder", "В этой папке нет файлов"},
+    [X_NO_FOLDER]   = {"Folder not found: %s", "Папка не найдена: %s"},
+    [X_ERR_DIR]     = {"Could not open folder", "Не удалось открыть папку"},
+    [X_ITEMS]       = {"%d items", "Элементов: %d"},
+    [X_NOW_PLAYING] = {"Now playing", "Сейчас играет"},
+    [X_NOTHING]     = {"Nothing is playing", "Ничего не играет"},
+    [X_REPEAT]      = {"Repeat", "Повтор"},
+    [X_SHUFFLE]     = {"Shuffle", "Случайно"},
+    [X_OFF]         = {"Off", "Выкл"},
+    [X_ON]          = {"On", "Вкл"},
+    [X_LIST]        = {"List", "Список"},
+    [X_ONE]         = {"One", "Один"},
+    [X_ERR_MP3]     = {"Could not open MP3", "Не удалось открыть MP3"},
+    [X_ERR_AUDIO]   = {"Could not open audio device", "Не удалось открыть аудиоустройство"},
+    [X_LOADING]     = {"Loading...", "Загрузка..."},
+    [X_OPENING]     = {"Opening...", "Открытие..."},
+    [X_ERR_PAGE]    = {"Could not render page", "Не удалось отобразить страницу"},
+    [X_ERR_MUPDF]   = {"Could not start MuPDF", "Не удалось запустить MuPDF"},
+    [X_ERR_LOCKED]  = {"Password-protected PDFs are not supported", "PDF с паролем не поддерживаются"},
+    [X_ERR_PDF]     = {"Could not open PDF", "Не удалось открыть PDF"},
+    [X_ZOOM_PAGE]   = {"Fit page", "По странице"},
+    [X_ZOOM_WIDTH]  = {"Fit width", "По ширине"},
+    [X_ERR_VOPEN]   = {"Could not open video", "Не удалось открыть видео"},
+    [X_ERR_VINFO]   = {"Could not read video info", "Не удалось прочитать сведения о видео"},
+    [X_ERR_NOVID]   = {"No video stream found", "Видеопоток не найден"},
+    [X_ERR_VCODEC]  = {"Unsupported video format (H.264 / MPEG-4 needed)", "Не поддерживается: нужен H.264 / MPEG-4"},
+    [X_ERR_VSIZE]   = {"Invalid video size", "Неверный размер видео"},
+    [X_ERR_VTEX]    = {"Could not create video texture", "Не удалось создать текстуру видео"},
+    [X_ERR_THREAD]  = {"Could not start decoder thread", "Не удалось запустить поток декодера"},
+    [X_BUFFERING]   = {"Buffering...", "Буферизация..."},
+    [X_VOL]         = {"Vol", "Громк."},
+    [X_DROPPED]     = {"Dropped", "Пропущено"},
+    [X_FIT]         = {"Fit", "Вписать"},
+    [X_FILL]        = {"Fill", "Заполнить"},
+    [X_RESUMED]     = {"Continuing from %s   (Y: start over)", "Продолжение с %s   (Y: сначала)"},
+    [X_H_OPEN]      = {"Open", "Открыть"},
+    [X_H_BACK]      = {"Back", "Назад"},
+    [X_H_EXIT]      = {"Exit", "Выход"},
+    [X_H_PAGE]      = {"Page", "Стр."},
+    [X_H_NOWPLAYING]= {"Now playing", "Плеер"},
+    [X_H_SEEK]      = {"Seek", "Перемотка"},
+    [X_H_TRACK]     = {"Track", "Трек"},
+    [X_H_PAUSE]     = {"Pause", "Пауза"},
+    [X_H_STOP]      = {"Stop", "Стоп"},
+    [X_H_LANG]      = {"Language", "Язык"},
+    [X_HELP_MUSIC_T] = {"Music (MP3)", "Музыка (MP3)"},
     [X_HELP_MUSIC_1] = {"A pause    < > seek 10 s    L/R previous / next",
-                        "A duraklat    < > 10 sn sar    L/R önceki / sonraki"},
+                        "A пауза    < > перемотка 10 с    L/R пред. / след."},
     [X_HELP_MUSIC_2] = {"X shuffle    Y repeat    Select stop    B back (music keeps playing)",
-                        "X karışık    Y tekrar    Select durdur    B geri (müzik çalmaya devam eder)"},
-    [X_HELP_VIDEO_T] = {"Videos (MP4, MKV, AVI)", "Videolar (MP4, MKV, AVI)"},
+                        "X случайно    Y повтор    Select стоп    B назад (музыка продолжает играть)"},
+    [X_HELP_VIDEO_T] = {"Videos (MP4, MKV, AVI)", "Видео (MP4, MKV, AVI)"},
     [X_HELP_VIDEO_1] = {"A pause    < > seek (hold to speed up)    L/R 1 min steps",
-                        "A duraklat    < > sar (basılı tut, hızlanır)    L/R 1 dk adımlar"},
+                        "A пауза    < > перемотка (удерживать: быстрее)    L/R шаг 1 мин"},
     [X_HELP_VIDEO_2] = {"^ v volume    X fit / fill    Y start over    B quit (position is saved)",
-                        "^ v ses    X sığdır / doldur    Y baştan    B çık (konum kaydedilir)"},
-    [X_HELP_BOOK_T]  = {"Books (PDF)", "Kitaplar (PDF)"},
+                        "^ v громкость    X вписать / заполнить    Y сначала    B выход (с сохранением)"},
+    [X_HELP_BOOK_T]  = {"Books (PDF)", "Книги (PDF)"},
     [X_HELP_BOOK_1]  = {"L/R page    L2/R2 10 pages    A zoom    X fit page",
-                        "L/R sayfa    L2/R2 10 sayfa    A yakınlaştır    X sayfaya sığdır"},
+                        "L/R страница    L2/R2 10 страниц    A масштаб    X по странице"},
     [X_HELP_BOOK_2]  = {"D-pad scrolls a zoomed page    B back (your page is saved)",
-                        "Yön tuşları büyütülmüş sayfayı kaydırır    B geri (sayfa konumu kaydedilir)"},
-    [X_HELP_DIR_T]   = {"Folders", "Klasörler"},
+                        "Крестовина двигает увеличенную страницу    B назад (страница сохранится)"},
+    [X_HELP_DIR_T]   = {"Folders", "Папки"},
     [X_HELP_DIR_1]   = {"/home/player/music    /home/player/books    /home/player/videos",
                         "/home/player/music    /home/player/books    /home/player/videos"},
     [X_HELP_DIR_2]   = {"Same folder names on the external card: /media/external/...",
-                        "Harici kartta aynı klasör adları: /media/external/..."},
+                        "Те же папки на внешней карте: /media/external/..."},
     [X_HELP_LANG]    = {"Y on the main menu switches between English and Turkish",
-                        "Ana menüde Y tuşu İngilizce ile Türkçe arasında geçiş yapar"},
+                        "Y в главном меню переключает English и Русский"},
 };
 #define TX(id) (STR[id][lang])
 
@@ -195,7 +205,7 @@ static void settings_load(void) {
     if (!f) return;
     char l[64];
     while (fgets(l, sizeof l, f)) {
-        if (strncmp(l, "lang=tr", 7) == 0) lang = L_TR;
+        if (strncmp(l, "lang=ru", 7) == 0) lang = L_RU;
         else if (strncmp(l, "lang=en", 7) == 0) lang = L_EN;
         else if (strncmp(l, "mixer=", 6) == 0) {
             snprintf(mixer_name, sizeof mixer_name, "%s", l + 6);
@@ -209,13 +219,13 @@ static void settings_save(void) {
     mkdir(PROG_DIR, 0755);
     FILE *f = fopen(SET_FILE, "w");
     if (!f) return;
-    fprintf(f, "lang=%s\n", lang == L_TR ? "tr" : "en");
+    fprintf(f, "lang=%s\n", lang == L_RU ? "ru" : "en");
     if (mixer_name[0]) fprintf(f, "mixer=%s\n", mixer_name);
     fclose(f);
 }
 
 static void lang_toggle(void) {
-    lang = lang == L_EN ? L_TR : L_EN;
+    lang = lang == L_EN ? L_RU : L_EN;
     settings_save();
     dirty = 1;
 }
@@ -299,15 +309,21 @@ static void draw_text_right(TTF_Font *f, const char *s, int xr, int y, SDL_Color
 }
 
 /* ---------------------------------------------------------------- cizim ilkelleri */
-static const SDL_Color CC_MUSIC = {88, 166, 255, 255};
-static const SDL_Color CC_BOOKS = {240, 112, 128, 255};
-static const SDL_Color CC_VIDEO = {96, 200, 130, 255};
-static const SDL_Color CC_LANG  = {236, 178, 70, 255};
-static const SDL_Color CC_HELP  = {176, 140, 245, 255};
-static const SDL_Color C_DARK   = {14, 16, 24, 255};
-static const SDL_Color C_PILL   = {52, 58, 82, 255};
-static const SDL_Color C_KEY    = {70, 77, 104, 255};
-static const SDL_Color C_CARD   = {28, 31, 46, 255};
+static const SDL_Color CC_MUSIC = {38, 110, 220, 255};
+static const SDL_Color CC_BOOKS = {96, 118, 150, 255};
+static const SDL_Color CC_VIDEO = {64, 170, 80, 255};
+static const SDL_Color CC_LANG  = {130, 136, 148, 255};
+static const SDL_Color CC_HELP  = {100, 106, 120, 255};
+static const SDL_Color C_DARK   = {22, 23, 26, 255};
+static const SDL_Color C_PILL   = {222, 225, 230, 255};
+static const SDL_Color C_KEY    = {214, 217, 223, 255};
+static const SDL_Color C_CARD   = {242, 243, 246, 255};
+static const SDL_Color C_ART1   = {196, 202, 213, 255};
+static const SDL_Color C_ART2   = {226, 230, 237, 255};
+static const SDL_Color C_ARTIC  = {112, 122, 140, 255};
+static const SDL_Color C_SEP    = {222, 224, 229, 255};     /* satir ayirici */
+static const SDL_Color C_BATT_T = {132, 214, 110, 255};
+static const SDL_Color C_BATT_B = {52, 164, 56, 255};
 
 static SDL_Texture *bg_tex;
 
@@ -315,7 +331,7 @@ static void bg_init(void) {
     Uint32 px[H];
     for (int y = 0; y < H; y++) {
         double t = (double)y / (H - 1);
-        int r = (int)(26 + (12 - 26) * t), g = (int)(30 + (13 - 30) * t), b = (int)(50 + (21 - 50) * t);
+        int r = (int)(255 + (245 - 255) * t), g = (int)(255 + (246 - 255) * t), b = (int)(255 + (249 - 255) * t);
         px[y] = 0xFF000000u | ((Uint32)r << 16) | ((Uint32)g << 8) | (Uint32)b;
     }
     bg_tex = SDL_CreateTexture(R, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, 1, H);
@@ -348,6 +364,28 @@ static void fill_circle(int cx, int cy, int r, SDL_Color c, int a) {
     }
 }
 
+static SDL_Color lerp_col(SDL_Color a, SDL_Color b, double t) {
+    SDL_Color c = { (Uint8)(a.r + (b.r - a.r) * t), (Uint8)(a.g + (b.g - a.g) * t),
+                    (Uint8)(a.b + (b.b - a.b) * t), 255 };
+    return c;
+}
+
+/* dikey gradyanli (istege bagli yuvarlak kose) dikdortgen */
+static void fill_grad(int x, int y, int w, int h, int r, SDL_Color top, SDL_Color bot) {
+    if (w <= 0 || h <= 0) return;
+    if (r * 2 > h) r = h / 2;
+    if (r * 2 > w) r = w / 2;
+    for (int i = 0; i < h; i++) {
+        int dx = 0;
+        if (r > 0 && (i < r || i >= h - r)) {
+            int k = i < r ? i : h - 1 - i;
+            double dy = (double)(r - k) - 0.5;
+            dx = r - (int)(sqrt((double)r * r - dy * dy) + 0.5);
+        }
+        fill(x + dx, y + i, w - 2 * dx, 1, lerp_col(top, bot, h > 1 ? (double)i / (h - 1) : 0), 255);
+    }
+}
+
 static void draw_text_center(TTF_Font *f, const char *s, int cx, int y, SDL_Color c, int maxw) {
     int w = text_w(f, s);
     if (maxw > 0 && w > maxw) w = maxw;
@@ -366,20 +404,6 @@ static void icon_pause(int cx, int cy, int s, SDL_Color c) {
     fill_rr(cx - gap / 2 - bw, cy - s, bw, 2 * s, 2, c, 255);
     fill_rr(cx + gap / 2, cy - s, bw, 2 * s, 2, c, 255);
 }
-static void icon_next(int cx, int cy, int s, SDL_Color c) {
-    for (int i = -s; i <= s; i++) {
-        int w = (int)((double)s * 1.5 * (1.0 - (double)abs(i) / (double)s)) + 1;
-        fill(cx - s, cy + i, w, 1, c, 255);
-    }
-    fill(cx + s - 2, cy - s, 3, 2 * s + 1, c, 255);
-}
-static void icon_prev(int cx, int cy, int s, SDL_Color c) {
-    for (int i = -s; i <= s; i++) {
-        int w = (int)((double)s * 1.5 * (1.0 - (double)abs(i) / (double)s)) + 1;
-        fill(cx + s - w, cy + i, w, 1, c, 255);
-    }
-    fill(cx - s, cy - s, 3, 2 * s + 1, c, 255);
-}
 static void icon_note(int cx, int cy, int s, SDL_Color c) {        /* bagli sekizlik nota */
     int r = s * 33 / 100 > 3 ? s * 33 / 100 : 3, sw = s / 7 > 2 ? s / 7 : 2;
     int h1x = cx - s / 2, h1y = cy + s / 2, h2x = cx + s / 2, h2y = cy + s / 4;
@@ -390,13 +414,45 @@ static void icon_note(int cx, int cy, int s, SDL_Color c) {        /* bagli seki
     fill(x2, top, sw, h2y - top, c, 255);
     fill_rr(x1, top, x2 - x1 + sw, s * 3 / 10 > 3 ? s * 3 / 10 : 3, 2, c, 255);
 }
-static void icon_book(int cx, int cy, int s, SDL_Color c) {
-    fill_rr(cx - s, cy - s * 4 / 5, s - 1, s * 8 / 5, 3, c, 255);
-    fill_rr(cx + 2, cy - s * 4 / 5, s - 1, s * 8 / 5, 3, c, 255);
+/* ">" oku (menu satiri sagi) */
+static void icon_chev(int cx, int cy, int s, SDL_Color c) {
+    for (int i = 0; i <= s; i++) {
+        fill(cx - s / 2 + i, cy - s + i, 3, 2, c, 255);
+        fill(cx - s / 2 + i, cy + s - i - 1, 3, 2, c, 255);
+    }
 }
-static void icon_video(int cx, int cy, int s, SDL_Color c, SDL_Color hole) {
-    fill_rr(cx - s, cy - s * 7 / 10, 2 * s, s * 14 / 10, 4, c, 255);
-    icon_play(cx, cy, s / 2 > 2 ? s / 2 : 2, hole);
+
+/* pil yuzdesi (sysfs); okunamazsa -1 */
+static int batt_pct(void) {
+    static Uint32 last; static int pct = -1, tried;
+    Uint32 now = SDL_GetTicks();
+    if (tried && now - last < 30000) return pct;
+    tried = 1; last = now; pct = -1;
+    static const char *const paths[] = {
+        "/sys/class/power_supply/battery/capacity", "/sys/class/power_supply/BAT0/capacity",
+        "/sys/class/power_supply/BAT1/capacity", "/sys/class/power_supply/axp20x-battery/capacity", NULL };
+    for (int i = 0; paths[i] && pct < 0; i++) {
+        FILE *f = fopen(paths[i], "r");
+        if (!f) continue;
+        int v;
+        if (fscanf(f, "%d", &v) == 1 && v >= 0 && v <= 100) pct = v;
+        fclose(f);
+    }
+    return pct;
+}
+
+/* iPod tarzi pil: xr sag kenar, cy dikey orta */
+static void icon_battery(int xr, int cy, int pct) {
+    int w = 30, x = xr - w - 3;
+    SDL_Color edge = {96, 102, 114, 255};
+    fill_rr(x, cy - 8, w, 16, 3, edge, 255);
+    fill_rr(x + w, cy - 3, 3, 6, 1, edge, 255);
+    fill_rr(x + 2, cy - 6, w - 4, 12, 2, (SDL_Color){240, 242, 245, 255}, 255);
+    int fw = (w - 4) * pct / 100;
+    if (fw > 0) {
+        if (pct <= 15) fill_rr(x + 2, cy - 6, fw, 12, 2, C_RED, 255);
+        else fill_grad(x + 2, cy - 6, fw, 12, 2, C_BATT_T, C_BATT_B);
+    }
 }
 
 static int pill_l(int x, int y, const char *s, SDL_Color bg, SDL_Color fg) {
@@ -773,8 +829,8 @@ static void draw_center_msg(const char *s) {
     draw_bg();
     int w = text_w(f_mid, s) + 60;
     if (w > W - 40) w = W - 40;
-    fill_rr((W - w) / 2, H / 2 - 34, w, 60, 16, C_SEL, 255);
-    draw_text_center(f_mid, s, W / 2, H / 2 - 20, C_TEXT, W - 100);
+    fill_grad((W - w) / 2, H / 2 - 34, w, 60, 16, C_SEL_T, C_SEL_B);
+    draw_text_center(f_mid, s, W / 2, H / 2 - 20, C_ONSEL, W - 100);
     SDL_RenderPresent(R);
 }
 
@@ -902,8 +958,8 @@ static void reader_draw(void) {
     if (rd_err[0] || !doc) {
         draw_bg();
         const char *m = rd_err[0] ? rd_err : TX(X_ERR_PDF);
-        fill_rr(60, 170, W - 120, 110, 16, C_SEL, 255);
-        draw_text_center(f_mid, m, W / 2, 200, C_RED, W - 160);
+        fill_rr(60, 170, W - 120, 110, 16, C_CARD, 255);
+        draw_text_center(f_mid, m, W / 2, 200, C_RED, W - 130);
         const char *k[2] = {"B", TX(X_H_BACK)};
         draw_hints(k, 1);
         return;
@@ -918,7 +974,7 @@ static void reader_draw(void) {
     }
     char lab[160];
     snprintf(lab, sizeof lab, "%d / %d   %s", page + 1, npages, zoom_name(zoomi));
-    pill(W - 10, H - 34, lab, C_DARK, C_TEXT);
+    pill(W - 10, H - 34, lab, C_DARK, C_ONSEL);
 }
 
 /* ---------------------------------------------------------------- video konum kaydi */
@@ -1727,8 +1783,8 @@ static void v_draw(void) {
     if (!v_open_ok) {
         draw_bg();
         const char *m = v_err[0] ? v_err : TX(X_ERR_VOPEN);
-        fill_rr(60, 170, W - 120, 110, 16, C_SEL, 255);
-        draw_text_center(f_mid, m, W / 2, 200, C_RED, W - 160);
+        fill_rr(60, 170, W - 120, 110, 16, C_CARD, 255);
+        draw_text_center(f_mid, m, W / 2, 200, C_RED, W - 130);
         const char *k[2] = {"B", TX(X_H_BACK)};
         draw_hints(k, 1);
         return;
@@ -1757,23 +1813,23 @@ static void v_draw(void) {
         const char *m = TX(X_BUFFERING);
         int w = text_w(f_small, m) + 44;
         fill_rr((W - w) / 2, H / 2 - 24, w, 40, 20, C_DARK, 190);
-        draw_text_center(f_small, m, W / 2, H / 2 - 15, C_TEXT, W - 80);
+        draw_text_center(f_small, m, W / 2, H / 2 - 15, C_ONSEL, W - 80);
     } else if (v_paused && !v_scrub_on) {
         fill_circle(W / 2, H / 2 - 20, 42, C_DARK, 150);
-        icon_pause(W / 2, H / 2 - 20, 16, C_TEXT);
+        icon_pause(W / 2, H / 2 - 20, 16, C_ONSEL);
     }
-    if (v_notice[0]) pill_l(14, 14, v_notice, C_DARK, C_TEXT);
+    if (v_notice[0]) pill_l(14, 14, v_notice, C_DARK, C_ONSEL);
     if (now < v_osd_until || v_paused || v_buffering) {
         fill_rr(14, H - 100, W - 28, 88, 14, C_DARK, 190);
-        draw_text(f_small, v_title, 30, H - 94, C_TEXT, W - 60);
+        draw_text(f_small, v_title, 30, H - 94, C_ONSEL, W - 60);
         double cur = v_scrub_on ? v_scrub_base + v_scrub_acc : v_get_clock();
         if (v_dur > 0 && cur > v_dur) cur = v_dur;
         int bx = 30, bw = W - 60, by = H - 62;
-        fill_rr(bx, by, bw, 8, 4, C_PILL, 255);
+        fill_rr(bx, by, bw, 8, 4, C_VPILL, 255);
         if (v_dur > 0) {
             int fw = (int)(bw * (cur / v_dur));
             if (fw > 0) fill_rr(bx, by, fw < 8 ? 8 : fw, 8, 4, CC_VIDEO, 255);
-            fill_circle(bx + fw, by + 4, 7, C_TEXT, 255);
+            fill_circle(bx + fw, by + 4, 7, C_ONSEL, 255);
         }
         if (v_paused || v_buffering) icon_play(38, H - 34, 8, CC_VIDEO);
         else icon_pause(38, H - 34, 8, CC_VIDEO);
@@ -1781,59 +1837,33 @@ static void v_draw(void) {
         fmt_time(a, sizeof a, cur);
         fmt_time(b, sizeof b, v_dur);
         snprintf(tm, sizeof tm, v_dur > 0 ? "%s / %s" : "%s", a, b);
-        draw_text(f_small, tm, 58, H - 45, C_TEXT, 220);
+        draw_text(f_small, tm, 58, H - 45, C_ONSEL, 220);
         int xr = W - 30;
         snprintf(p, sizeof p, "%s: %d", TX(X_DROPPED), v_dropped);
         if (v_scrub_on) {
             char q[32];
             fmt_time(q, sizeof q, fabs(v_scrub_acc));
             snprintf(p, sizeof p, "%s %c%s", TX(X_H_SEEK), v_scrub_acc < 0 ? '-' : '+', q);
-            xr = pill(xr, H - 44, p, CC_VIDEO, C_DARK);
+            xr = pill(xr, H - 44, p, CC_VIDEO, C_ONSEL);
         } else {
-            xr = pill(xr, H - 44, p, C_PILL, C_DIM);
-            xr = pill(xr, H - 44, v_fit ? TX(X_FILL) : TX(X_FIT), C_PILL, C_TEXT);
+            xr = pill(xr, H - 44, p, C_VPILL, C_VDIM);
+            xr = pill(xr, H - 44, v_fit ? TX(X_FILL) : TX(X_FIT), C_VPILL, C_ONSEL);
             snprintf(p, sizeof p, "%s %d%%", TX(X_VOL), v_use_sysvol ? v_sysvol : v_vol);
-            pill(xr, H - 44, p, C_PILL, C_TEXT);
+            pill(xr, H - 44, p, C_VPILL, C_ONSEL);
         }
     }
 }
 
 /* ---------------------------------------------------------------- cizim: ekranlar */
 #define ROW_H 40
-#define HOME_H 66
-#define LIST_Y 62
-
-static SDL_Color cat_color(void) { return cat == 0 ? CC_MUSIC : cat == 1 ? CC_BOOKS : CC_VIDEO; }
-
-static void draw_badge(int x, int y, EType t) {
-    switch (t) {
-    case T_DIR:
-        fill_rr(x, y + 3, 16, 9, 3, (SDL_Color){214, 160, 60, 255}, 255);
-        fill_rr(x, y + 7, 34, 19, 5, C_AMB, 255);
-        break;
-    case T_MP3:
-        fill_rr(x, y + 3, 34, 22, 6, CC_MUSIC, 255);
-        draw_text_center(f_tiny, "MP3", x + 17, y + 5, C_DARK, 0);
-        break;
-    case T_PDF:
-        fill_rr(x, y + 3, 34, 22, 6, CC_BOOKS, 255);
-        draw_text_center(f_tiny, "PDF", x + 17, y + 5, C_DARK, 0);
-        break;
-    case T_VID:
-        fill_rr(x, y + 3, 34, 22, 6, CC_VIDEO, 255);
-        draw_text_center(f_tiny, "VID", x + 17, y + 5, C_DARK, 0);
-        break;
-    default:
-        fill_rr(x, y + 3, 34, 22, 6, C_ACC, 255);
-        break;
-    }
-}
+#define HOME_H 56
+#define LIST_Y 54
 
 static int np_visible(void) { return playing() && (scr == S_HOME || scr == S_BROWSE); }
 
 static int rows_visible(void) {
     if (scr == S_HOME) return nent > 0 ? nent : 1;
-    int bottom = np_visible() ? 400 : 440;
+    int bottom = 440;
     return (bottom - LIST_Y) / ROW_H;
 }
 
@@ -1848,26 +1878,15 @@ static void list_clamp(void) {
 }
 
 static void draw_header(const char *title, SDL_Color col) {
-    fill_rr(20, 14, 6, 30, 3, col, 255);
-    draw_text(f_big, title, 38, 10, C_TEXT, W - 230);
-    fill(20, 52, W - 40, 1, C_DIM, 70);
-}
-
-static void draw_now_playing_bar(void) {
-    fill_rr(10, 406, W - 20, 36, 12, C_SEL, 255);
-    char t[300];
-    title_from_path(pl[pl_i], t, sizeof t);
-    if (a_paused) icon_play(30, 424, 7, C_ACC); else icon_pause(30, 424, 7, C_ACC);
-    draw_text(f_small, t, 48, 413, C_TEXT, 440);
-    char a[32];
-    fmt_time(a, sizeof a, elapsed_sec());
-    draw_text_right(f_small, a, W - 22, 413, C_DIM);
-    double tot = total_frames ? (double)total_frames / (double)rate : 0;
-    if (tot > 0) {
-        double fr = elapsed_sec() / tot;
-        if (fr > 1) fr = 1;
-        fill(24, 437, (int)((W - 48) * fr), 2, C_ACC, 255);
+    (void)col;
+    fill_grad(0, 0, W, 53, 0, C_HDR_T, C_HDR_B);
+    fill(0, 53, W, 1, C_HDR_LN, 255);
+    if (playing()) {                                    /* sol: calma durumu */
+        if (a_paused) icon_pause(26, 27, 8, C_ACC); else icon_play(24, 27, 8, C_ACC);
     }
+    draw_text_center(f_big, title, W / 2, 10, C_TEXT, W - 200);
+    int bp = batt_pct();                                /* sag: pil */
+    if (bp >= 0) icon_battery(W - 18, 27, bp);
 }
 
 static void home_info(EType t, const char **title, const char **sub, SDL_Color *col) {
@@ -1875,95 +1894,72 @@ static void home_info(EType t, const char **title, const char **sub, SDL_Color *
     case T_CAT_MUSIC: *title = TX(X_MUSIC);  *sub = TX(X_SUB_MUSIC);  *col = CC_MUSIC; break;
     case T_CAT_BOOKS: *title = TX(X_BOOKS);  *sub = TX(X_SUB_BOOKS);  *col = CC_BOOKS; break;
     case T_CAT_VIDEO: *title = TX(X_VIDEOS); *sub = TX(X_SUB_VIDEOS); *col = CC_VIDEO; break;
-    case T_CAT_LANG:  *title = TX(X_LANGUAGE); *sub = lang == L_EN ? "English" : "Türkçe"; *col = CC_LANG; break;
+    case T_CAT_LANG:  *title = TX(X_LANGUAGE); *sub = lang == L_EN ? "English" : "Русский"; *col = CC_LANG; break;
     default:          *title = TX(X_HELP);   *sub = TX(X_SUB_HELP);   *col = CC_HELP; break;
     }
 }
 
 static void draw_home(void) {
     draw_bg();
-    fill_rr(20, 14, 6, 30, 3, C_ACC, 255);
-    draw_text(f_big, "mediabox", 38, 10, C_TEXT, 300);
-    draw_text_right(f_small, "MP3  ·  MP4  ·  PDF", W - 24, 20, C_DIM);
-    fill(20, 52, W - 40, 1, C_DIM, 70);
+    draw_header("mediabox", C_ACC);
     for (int i = 0; i < nent; i++) {
-        int x = 20, y = LIST_Y + i * HOME_H, w = W - 40, h = 60, on = i == sel;
+        int y = LIST_Y + i * HOME_H, on = i == sel;
         const char *title, *sub;
         SDL_Color col;
         home_info(ents[i].type, &title, &sub, &col);
-        if (on) {
-            fill_rr(x - 2, y - 2, w + 4, h + 4, 16, col, 255);
-            fill_rr(x, y, w, h, 14, (SDL_Color){34, 48, 80, 255}, 255);
-        } else {
-            fill_rr(x, y, w, h, 14, C_CARD, 255);
-        }
-        fill_rr(x + 10, y + 8, 44, 44, 12, col, 255);
-        int cx = x + 32, cy = y + 30;
-        switch (ents[i].type) {
-        case T_CAT_MUSIC: icon_note(cx, cy + 1, 14, C_DARK); break;
-        case T_CAT_BOOKS: icon_book(cx, cy, 13, C_DARK); break;
-        case T_CAT_VIDEO: icon_video(cx, cy, 15, C_DARK, col); break;
-        case T_CAT_LANG:  draw_text_center(f_small, lang == L_EN ? "EN" : "TR", cx, cy - 12, C_DARK, 0); break;
-        default:          draw_text_center(f_mid, "?", cx, cy - 15, C_DARK, 0); break;
-        }
-        draw_text(f_mid, title, x + 70, y + 6, C_TEXT, w - 150);
-        draw_text(f_tiny, sub, x + 70, y + 35, C_DIM, w - 150);
-        if (ents[i].type == T_CAT_LANG) pill(x + w - 14, y + 19, lang == L_EN ? "EN  >  TR" : "TR  >  EN", C_PILL, C_TEXT);
-        else if (on) icon_play(x + w - 26, y + 30, 7, col);
+        if (on) fill_grad(0, y, W, HOME_H, 0, C_SEL_T, C_SEL_B);
+        else    fill(0, y + HOME_H - 1, W, 1, C_SEP, 255);
+        draw_text(f_big, title, 24, y + (HOME_H - TTF_FontHeight(f_big)) / 2, on ? C_ONSEL : C_TEXT, W - 220);
+        if (ents[i].type == T_CAT_LANG)
+            draw_text_right(f_mid, sub, W - 24, y + (HOME_H - TTF_FontHeight(f_mid)) / 2, on ? C_SELDIM : C_DIM);
+        else
+            icon_chev(W - 28, y + HOME_H / 2, 8, on ? C_ONSEL : C_DIM);
     }
-    if (np_visible()) draw_now_playing_bar();
     const char *k[8] = {"A", TX(X_H_OPEN), "Y", TX(X_H_LANG), "B", TX(X_H_EXIT), "Start", TX(X_H_NOWPLAYING)};
     draw_hints(k, pl_n ? 4 : 3);
 }
 
 static void draw_browse(void) {
     draw_bg();
-    SDL_Color cc = cat_color();
     char title[300];
     if (!cwd[0]) snprintf(title, sizeof title, "%s", cat == 0 ? TX(X_MUSIC) : cat == 1 ? TX(X_BOOKS) : TX(X_VIDEOS));
     else snprintf(title, sizeof title, "%s", base_name(cwd));
-    draw_header(title, cc);
-    if (nent > 0) {
-        char n[48];
-        snprintf(n, sizeof n, TX(X_ITEMS), nent);
-        draw_text_right(f_small, n, W - 24, 20, C_DIM);
-    }
+    draw_header(title, C_ACC);
     list_clamp();
     int rv = rows_visible();
     if (nent == 0) {
         draw_text(f_mid, msg[0] ? msg : TX(X_NO_FILES), 28, LIST_Y + 24, C_DIM, W - 56);
     }
+    int rw = nent > rv ? W - 16 : W;                   /* kaydirma cubugu payi */
     for (int i = 0; i < rv && topi + i < nent; i++) {
-        int idx = topi + i;
+        int idx = topi + i, on = idx == sel;
         int y = LIST_Y + i * ROW_H;
-        if (idx == sel) {
-            fill_rr(14, y, W - 36, ROW_H - 4, 10, C_SEL, 255);
-            fill_rr(14, y + 7, 4, ROW_H - 18, 2, cc, 255);
-        }
-        draw_badge(26, y + 3, ents[idx].type);
+        if (on) fill_grad(0, y, rw, ROW_H, 0, C_SEL_T, C_SEL_B);
+        else    fill(0, y + ROW_H - 1, rw, 1, C_SEP, 255);
         const char *label = ents[idx].name;
         if (!cwd[0] && ents[idx].type == T_DIR && nroots > 1)
             label = strncmp(ents[idx].path, "/media/external", 15) == 0 ? TX(X_EXTERNAL) : TX(X_INTERNAL);
-        int lw = W - 120;
+        int lw = rw - 70;
         if (ents[idx].type == T_VID) {
             int sc = vprog_get(ents[idx].path);
             if (sc >= 10) {                                /* kaldigin yer */
                 char tm[32];
                 fmt_time(tm, sizeof tm, sc);
-                draw_text_right(f_tiny, tm, W - 28, y + 10, CC_VIDEO);
-                lw = W - 200;
+                draw_text_right(f_tiny, tm, rw - 20, y + (ROW_H - TTF_FontHeight(f_tiny)) / 2,
+                                on ? C_SELDIM : CC_VIDEO);
+                lw = rw - 150;
             }
         }
-        draw_text(f_mid, label, 74, y + 4, C_TEXT, lw);
+        draw_text(f_mid, label, 20, y + (ROW_H - TTF_FontHeight(f_mid)) / 2, on ? C_ONSEL : C_TEXT, lw);
+        if (ents[idx].type == T_DIR) icon_chev(rw - 22, y + ROW_H / 2, 6, on ? C_ONSEL : C_DIM);
     }
     if (nent > rv) {                                  /* kaydirma cubugu */
-        int th_ = rv * ROW_H - 4, bh = th_ * rv / nent;
+        int th_ = rv * ROW_H, bh = th_ * rv / nent;
         if (bh < 18) bh = 18;
         int by = LIST_Y + (th_ - bh) * topi / (nent - rv);
-        fill_rr(W - 14, LIST_Y, 4, th_, 2, C_DIM, 80);
-        fill_rr(W - 14, by, 4, bh, 2, cc, 255);
+        fill_rr(W - 11, LIST_Y, 6, th_, 3, C_PILL, 255);
+        fill_rr(W - 11, by, 6, bh, 3, C_DIM, 255);
     }
-    if (np_visible()) draw_now_playing_bar();
     const char *k[8] = {"A", TX(X_H_OPEN), "B", TX(X_H_BACK), "L/R", TX(X_H_PAGE), "Start", TX(X_H_NOWPLAYING)};
     draw_hints(k, pl_n ? 4 : 3);
 }
@@ -1977,12 +1973,12 @@ static void draw_help(void) {
         {X_HELP_BOOK_T,  X_HELP_BOOK_1,  X_HELP_BOOK_2,  CC_BOOKS},
         {X_HELP_DIR_T,   X_HELP_DIR_1,   X_HELP_DIR_2,   CC_LANG},
     };
-    int y = 64;
+    int y = 66;
     for (int i = 0; i < 4; i++) {
-        fill_rr(20, y + 3, 4, 17, 2, sec[i].c, 255);
-        draw_text(f_small, TX(sec[i].t), 34, y, sec[i].c, W - 60);
-        draw_text(f_tiny, TX(sec[i].l1), 34, y + 25, C_TEXT, W - 54);
-        draw_text(f_tiny, TX(sec[i].l2), 34, y + 44, C_DIM, W - 54);
+        draw_text(f_small, TX(sec[i].t), 20, y, C_ACC, W - 40);
+        draw_text(f_tiny, TX(sec[i].l1), 20, y + 25, C_TEXT, W - 40);
+        draw_text(f_tiny, TX(sec[i].l2), 20, y + 44, C_DIM, W - 40);
+        fill(0, y + 69, W, 1, C_SEP, 255);
         y += 76;
     }
     draw_text(f_tiny, TX(X_HELP_LANG), 20, y + 2, C_AMB, W - 40);
@@ -1999,9 +1995,9 @@ static void draw_player(void) {
         draw_hints(k, 1);
         return;
     }
-    fill_rr(30, 74, 190, 190, 20, (SDL_Color){40, 58, 96, 255}, 255);
-    fill_rr(36, 80, 178, 178, 16, (SDL_Color){52, 76, 124, 255}, 255);
-    icon_note(125, 169, 52, C_TEXT);
+    fill_rr(30, 74, 190, 190, 8, C_ART1, 255);
+    fill_grad(34, 78, 182, 182, 5, C_HDR_T, C_ART2);
+    icon_note(125, 169, 52, C_ARTIC);
 
     char t[300];
     title_from_path(pl[pl_i], t, sizeof t);
@@ -2014,36 +2010,32 @@ static void draw_player(void) {
     snprintf(info, sizeof info, "%d / %d", pl_i + 1, pl_n);
     draw_text(f_small, info, 246, 162, C_DIM, 0);
 
-    char st[96];
-    int x = 246;
+    char st[96];                                        /* shuffle / repeat: duz yazi */
     snprintf(st, sizeof st, "%s: %s", TX(X_SHUFFLE), shuffle ? TX(X_ON) : TX(X_OFF));
-    x = pill_l(x, 214, st, shuffle ? CC_MUSIC : C_PILL, shuffle ? C_DARK : C_DIM);
+    draw_text(f_small, st, 246, 204, shuffle ? C_ACC : C_DIM, W - 266);
     snprintf(st, sizeof st, "%s: %s", TX(X_REPEAT),
              repeat_mode == 0 ? TX(X_OFF) : repeat_mode == 1 ? TX(X_LIST) : TX(X_ONE));
-    pill_l(x, 214, st, repeat_mode ? CC_MUSIC : C_PILL, repeat_mode ? C_DARK : C_DIM);
+    draw_text(f_small, st, 246, 230, repeat_mode ? C_ACC : C_DIM, W - 266);
 
     double el = elapsed_sec();
     double tot = total_frames ? (double)total_frames / (double)rate : 0;
-    int bx = 30, bw = W - 60, by = 300;
-    fill_rr(bx, by, bw, 10, 5, C_PILL, 255);
-    int fw = 0;
+    int bx = 30, bw = W - 60, by = 322;                 /* iPod ilerleme cubugu */
+    fill(bx - 1, by - 1, bw + 2, 18, C_HDR_LN, 255);
+    fill_grad(bx, by, bw, 16, 0, C_ART1, C_CARD);
     if (tot > 0) {
         double fr = el / tot; if (fr > 1) fr = 1;
-        fw = (int)(bw * fr);
-        if (fw > 0) fill_rr(bx, by, fw < 10 ? 10 : fw, 10, 5, CC_MUSIC, 255);
+        int fw = (int)(bw * fr);
+        if (fw > 0) fill_grad(bx, by, fw, 16, 0, C_SEL_T, C_SEL_B);
     }
-    fill_circle(bx + fw, by + 5, 9, C_TEXT, 255);
     char a[32], b[32];
     fmt_time(a, sizeof a, el);
-    fmt_time(b, sizeof b, tot);
-    draw_text(f_small, a, bx, by + 20, C_TEXT, 0);
-    if (tot > 0) draw_text_right(f_small, b, bx + bw, by + 20, C_DIM);
-
-    int cy = 384;
-    icon_prev(W / 2 - 96, cy, 13, C_TEXT);
-    fill_circle(W / 2, cy, 32, CC_MUSIC, 255);
-    if (a_paused) icon_play(W / 2 + 2, cy, 14, C_DARK); else icon_pause(W / 2, cy, 13, C_DARK);
-    icon_next(W / 2 + 96, cy, 13, C_TEXT);
+    draw_text(f_small, a, bx, by + 24, C_TEXT, 0);
+    if (tot > 0) {                                      /* kalan sure */
+        char r[40];
+        fmt_time(b, sizeof b, tot > el ? tot - el : 0);
+        snprintf(r, sizeof r, "-%s", b);
+        draw_text_right(f_small, r, bx + bw, by + 24, C_TEXT);
+    }
 
     const char *k[14] = {"A", TX(X_H_PAUSE), "< >", TX(X_H_SEEK), "L/R", TX(X_H_TRACK),
                          "X", TX(X_SHUFFLE), "Y", TX(X_REPEAT), "Select", TX(X_H_STOP), "B", TX(X_H_BACK)};
