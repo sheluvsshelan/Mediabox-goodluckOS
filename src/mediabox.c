@@ -240,6 +240,96 @@ static void fill(int x, int y, int w, int h, SDL_Color c, int a) {
     SDL_RenderFillRect(R, &r);
 }
 
+static size_t put_utf8(char *o, size_t cap, size_t pos, unsigned cp) {
+    char t[4];
+    size_t k;
+    if (cp < 0x80) { t[0] = (char)cp; k = 1; }
+    else if (cp < 0x800) { t[0] = (char)(0xC0 | (cp >> 6)); t[1] = (char)(0x80 | (cp & 0x3F)); k = 2; }
+    else if (cp < 0x10000) {
+        t[0] = (char)(0xE0 | (cp >> 12)); t[1] = (char)(0x80 | ((cp >> 6) & 0x3F)); t[2] = (char)(0x80 | (cp & 0x3F)); k = 3;
+    } else {
+        t[0] = (char)(0xF0 | (cp >> 18)); t[1] = (char)(0x80 | ((cp >> 12) & 0x3F));
+        t[2] = (char)(0x80 | ((cp >> 6) & 0x3F)); t[3] = (char)(0x80 | (cp & 0x3F)); k = 4;
+    }
+    if (pos + k + 1 > cap) return pos;
+    memcpy(o + pos, t, k);
+    return pos + k;
+}
+
+/* UTF-8 gecerli mi? */
+static int utf8_valid(const char *s) {
+    const unsigned char *p = (const unsigned char *)s;
+    while (*p) {
+        if (*p < 0x80) { p++; continue; }
+        int n;
+        unsigned cp;
+        if (*p >= 0xC2 && *p <= 0xDF) { n = 1; cp = *p & 0x1F; }
+        else if (*p >= 0xE0 && *p <= 0xEF) { n = 2; cp = *p & 0x0F; }
+        else if (*p >= 0xF0 && *p <= 0xF4) { n = 3; cp = *p & 0x07; }
+        else return 0;
+        for (int i = 1; i <= n; i++) {
+            if ((p[i] & 0xC0) != 0x80) return 0;
+            cp = (cp << 6) | (p[i] & 0x3F);
+        }
+        if ((n == 2 && (cp < 0x800 || (cp >= 0xD800 && cp < 0xE000))) || (n == 3 && (cp < 0x10000 || cp > 0x10FFFF))) return 0;
+        p += n + 1;
+    }
+    return 1;
+}
+
+/* UTF-8 olmayan (eski) dosya adlarini cevir: cp1251 veya cp866 Kiril; once hangisi oldugu tahmin edilir */
+static void legacy_to_utf8(const char *s, char *out, size_t cap) {
+    int lo = 0, hi = 0;
+    for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+        if (*p >= 0xC0) hi++;
+        else if (*p >= 0x80 && *p <= 0xAF) lo++;
+    }
+    int dos = lo > 0 && lo * 2 > hi;                        /* cp866: 0x80-0xAF + 0xE0-0xEF */
+    size_t o = 0;
+    for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+        unsigned b = *p, cp = '?';
+        if (b < 0x80) cp = b;
+        else if (dos) {
+            if (b <= 0x9F) cp = 0x410 + (b - 0x80);
+            else if (b <= 0xAF) cp = 0x430 + (b - 0xA0);
+            else if (b >= 0xE0 && b <= 0xEF) cp = 0x440 + (b - 0xE0);
+            else if (b == 0xF0) cp = 0x401;
+            else if (b == 0xF1) cp = 0x451;
+        } else {
+            if (b >= 0xC0) cp = 0x410 + (b - 0xC0);
+            else switch (b) {
+                case 0xA8: cp = 0x401; break;   case 0xB8: cp = 0x451; break;
+                case 0xAA: cp = 0x404; break;   case 0xBA: cp = 0x454; break;
+                case 0xB2: cp = 0x406; break;   case 0xB3: cp = 0x456; break;
+                case 0xAF: cp = 0x407; break;   case 0xBF: cp = 0x457; break;
+                case 0xA0: cp = ' ';   break;   case 0xAB: cp = 0xAB;  break;
+                case 0xBB: cp = 0xBB;  break;   case 0xB9: cp = 0x2116; break;
+                case 0x96: cp = 0x2013; break;  case 0x97: cp = 0x2014; break;
+                case 0x85: cp = 0x2026; break;  case 0x91: cp = 0x2018; break;
+                case 0x92: cp = 0x2019; break;  case 0x93: cp = 0x201C; break;
+                case 0x94: cp = 0x201D; break;  default: break;
+            }
+        }
+        o = put_utf8(out, cap, o, cp);
+    }
+    out[o] = 0;
+}
+
+/* ekranda gosterilecek guvenli UTF-8 kopya (gecersizse eski kodlamadan cevrilir) */
+static void u8_copy_fix(char *out, size_t cap, const char *s) {
+    if (utf8_valid(s)) {
+        size_t n = strlen(s);
+        if (n >= cap) {
+            n = cap - 1;
+            while (n > 0 && ((unsigned char)s[n] & 0xC0) == 0x80) n--;
+        }
+        memcpy(out, s, n);
+        out[n] = 0;
+    } else {
+        legacy_to_utf8(s, out, cap);
+    }
+}
+
 static int font_h(TTF_Font *f) {
     int w = 0, h = 0;
     if (f) TTF_SizeUTF8(f, "Ay", &w, &h);
@@ -248,7 +338,11 @@ static int font_h(TTF_Font *f) {
 
 static int text_w(TTF_Font *f, const char *s) {
     int w = 0, h = 0;
-    if (f && s[0]) TTF_SizeUTF8(f, s, &w, &h);
+    char t[512];
+    if (f && s[0]) {
+        u8_copy_fix(t, sizeof t, s);
+        TTF_SizeUTF8(f, t, &w, &h);
+    }
     return w;
 }
 
@@ -265,7 +359,7 @@ static void tc_free(void) {
 static void draw_text(TTF_Font *f, const char *s, int x, int y, SDL_Color c, int maxw) {
     if (!f || !s) return;
     char buf[512];
-    snprintf(buf, sizeof buf, "%s", s);
+    u8_copy_fix(buf, sizeof buf, s);
     if (maxw > 0 && text_w(f, buf) > maxw) {
         size_t n = strlen(buf);
         while (n > 0) {
@@ -565,11 +659,61 @@ static Entry *ents_add(void) {
     return e;
 }
 
+/* bir sonraki UTF-8 karakteri oku (isaretciyi ilerletir) */
+static unsigned u8_next(const char **pp) {
+    const unsigned char *p = (const unsigned char *)*pp;
+    unsigned cp = *p;
+    int n = 0;
+    if (cp >= 0xF0) { cp &= 0x07; n = 3; }
+    else if (cp >= 0xE0) { cp &= 0x0F; n = 2; }
+    else if (cp >= 0xC0) { cp &= 0x1F; n = 1; }
+    p++;
+    while (n-- > 0 && (*p & 0xC0) == 0x80) { cp = (cp << 6) | (*p & 0x3F); p++; }
+    *pp = (const char *)p;
+    return cp;
+}
+
+/* buyuk/kucuk harf farksiz siralama anahtari (Latin + Kiril; yo, e ile zh arasinda) */
+static unsigned sort_key(unsigned c) {
+    if (c >= 'A' && c <= 'Z') c += 32;
+    else if (c >= 0xC0 && c <= 0xDE && c != 0xD7) c += 32;
+    else if (c >= 0x410 && c <= 0x42F) c += 32;
+    else if (c >= 0x400 && c <= 0x40F) c += 80;
+    if (c == 0x451) return 0x435 * 2 + 1;
+    return c * 2;
+}
+
+/* dogal siralama: 1, 2, 10 ...; harfler alfabetik */
+static int natcmp(const char *a, const char *b) {
+    while (*a && *b) {
+        if (*a >= '0' && *a <= '9' && *b >= '0' && *b <= '9') {
+            while (*a == '0' && a[1] >= '0' && a[1] <= '9') a++;
+            while (*b == '0' && b[1] >= '0' && b[1] <= '9') b++;
+            size_t la = 0, lb = 0;
+            while (a[la] >= '0' && a[la] <= '9') la++;
+            while (b[lb] >= '0' && b[lb] <= '9') lb++;
+            if (la != lb) return la < lb ? -1 : 1;
+            int c = strncmp(a, b, la);
+            if (c) return c < 0 ? -1 : 1;
+            a += la; b += lb;
+            continue;
+        }
+        unsigned ca = sort_key(u8_next(&a)), cb = sort_key(u8_next(&b));
+        if (ca != cb) return ca < cb ? -1 : 1;
+    }
+    if (*a) return 1;
+    if (*b) return -1;
+    return 0;
+}
+
 static int cmp_ent(const void *a, const void *b) {
     const Entry *x = a, *y = b;
     int dx = x->type == T_DIR, dy = y->type == T_DIR;
     if (dx != dy) return dy - dx;                 /* klasorler once */
-    return strcasecmp(x->name, y->name);
+    int c = natcmp(x->name, y->name);
+    if (c) return c;
+    c = strcmp(x->name, y->name);
+    return c ? c : strcmp(x->path, y->path);
 }
 
 static void show_home(void) {
@@ -598,7 +742,7 @@ static void enter_dir(const char *path) {
         else if (cat == 1 && has_ext(de->d_name, ".pdf")) t = T_PDF;
         else continue;
         Entry *e = ents_add();
-        snprintf(e->name, sizeof e->name, "%s", de->d_name);
+        u8_copy_fix(e->name, sizeof e->name, de->d_name);   /* UTF-8 degilse cp1251/cp866 cevir */
         snprintf(e->path, sizeof e->path, "%s", full);
         e->type = t;
         if (t != T_DIR) {                       /* uzantiyi gizle */
@@ -2032,22 +2176,6 @@ static int id3_pic_payload(const unsigned char *p, size_t len, int v2,
 }
 
 /* ID3v2 etiketini okur; kapak bulunursa tamponu dondurur (free() edilmeli); resim bilgisi img ve imglen icine yazilir */
-static size_t put_utf8(char *o, size_t cap, size_t pos, unsigned cp) {
-    char t[4];
-    size_t k;
-    if (cp < 0x80) { t[0] = (char)cp; k = 1; }
-    else if (cp < 0x800) { t[0] = (char)(0xC0 | (cp >> 6)); t[1] = (char)(0x80 | (cp & 0x3F)); k = 2; }
-    else if (cp < 0x10000) {
-        t[0] = (char)(0xE0 | (cp >> 12)); t[1] = (char)(0x80 | ((cp >> 6) & 0x3F)); t[2] = (char)(0x80 | (cp & 0x3F)); k = 3;
-    } else {
-        t[0] = (char)(0xF0 | (cp >> 18)); t[1] = (char)(0x80 | ((cp >> 12) & 0x3F));
-        t[2] = (char)(0x80 | ((cp >> 6) & 0x3F)); t[3] = (char)(0x80 | (cp & 0x3F)); k = 4;
-    }
-    if (pos + k + 1 > cap) return pos;
-    memcpy(o + pos, t, k);
-    return pos + k;
-}
-
 /* ID3 metin kadrini (ilk bayt = kodlama) UTF-8'e cevir; birden cok deger varsa ilki */
 static void id3_text(const unsigned char *p, size_t len, char *out, size_t cap) {
     out[0] = 0;
